@@ -288,6 +288,54 @@ final class IntakeTest extends MockTestCase
     }
 
     /**
+     * The key store's three `503`s are answered before routing, so on both routes and also
+     * while the synchronous route is closed; each has `ponow_za_s` and the same `Retry-After`.
+     * A key the mock does not know still gets `401`, and no other refusal has the header.
+     */
+    public function testTheKeyStore503sAreTransientOnBothRoutesAndCarryRetryAfter(): void
+    {
+        $waits = ['klucz_odtwarzany' => 300, 'magazyn_kluczy_nieuzgodniony' => 300, 'magazyn_niedostepny' => 30];
+        self::assertSame(array_keys($waits), Intake::KEY_STORE_CODES);
+        foreach ([true, false] as $syncOpen) {
+            $cfg = $this->config(['MINOS_MOCK_SYNC' => $syncOpen ? '1' : '0']);
+            $intake = new Intake($cfg);
+            foreach ($waits as $code => $wait) {
+                foreach ([$intake->handle($cfg->key, $code, '{}', self::NOW),
+                    $intake->handleSync($cfg->key, $code, '{"tekst":"x"}')] as $answer) {
+                    self::assertSame(503, $answer['status'], $code);
+                    self::assertSame($code, $answer['body']['blad']['kod'], $code);
+                    self::assertSame($wait, $answer['body']['blad']['ponow_za_s'], $code);
+                    self::assertSame(['Retry-After' => (string)$wait], $answer['headers'], $code);
+                }
+                self::assertSame('brak_klucza', $intake->handle('inny', $code, '{}', self::NOW)['body']['blad']['kod']);
+            }
+            self::assertArrayNotHasKey('headers', $intake->handle($cfg->key, 'kolejka_pelna', '{}', self::NOW));
+            self::assertArrayNotHasKey('headers', $intake->handle($cfg->key, 'silnik_przeciazony', '{}', self::NOW));
+        }
+        self::assertSame(0, $this->queue($this->config())->length());
+    }
+
+    /** The contract's copy and the mock name the same key-store codes, statuses and waits. */
+    public function testTheContractNamesTheKeyStore503sTheMockSends(): void
+    {
+        $section = self::contractSection('The key');
+        preg_match_all('/^\| (\d{3}) \| `(klucz_odtwarzany|magazyn_kluczy_nieuzgodniony|magazyn_niedostepny)` \|[^|\n]*\| (\d+) s \|$/m',
+            $section, $rows, PREG_SET_ORDER);
+        $documented = [];
+        foreach ($rows as $row) {
+            $documented[$row[2]] = [(int)$row[1], (int)$row[3]];
+        }
+        $cfg = $this->config();
+        $mock = [];
+        foreach (Intake::KEY_STORE_CODES as $code) {
+            $answer = (new Intake($cfg))->handle($cfg->key, $code, '{}', self::NOW);
+            $mock[$code] = [$answer['status'], $answer['body']['blad']['ponow_za_s']];
+        }
+        self::assertSame(Intake::KEY_STORE_CODES, array_keys($documented), 'the key store table must be found');
+        self::assertSame($mock, $documented);
+    }
+
+    /**
      * Two mock-only answers no contract code describes, on both routes: a `503` without a
      * `kod`, and a `503` whose body is not JSON. Neither is a refusal a client may read a
      * code from.

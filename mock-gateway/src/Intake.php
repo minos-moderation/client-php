@@ -82,6 +82,9 @@ final class Intake
         'limit_globalny_b2b'       => [429, 'Usługa jest chwilowo przeciążona. Spróbuj ponownie później.', 300, null],
         'kolejka_niedostepna'      => [503, 'Kolejka ocen jest chwilowo niedostępna. Spróbuj później.', null, null],
         'silnik_przeciazony'       => [503, 'Silnik oceny jest chwilowo zajęty. Spróbuj ponownie za chwilę.', 30, null],
+        'klucz_odtwarzany'         => [503, 'Rekord tego klucza jest odtwarzany. Spróbuj ponownie za kilka minut.', 300, null],
+        'magazyn_kluczy_nieuzgodniony' => [503, 'Magazyn kluczy nie został jeszcze uzgodniony. Spróbuj ponownie za kilka minut.', 300, null],
+        'magazyn_niedostepny'      => [503, 'Magazyn kluczy jest chwilowo niedostępny. Spróbuj ponownie za chwilę.', 30, null],
         'nie_znaleziono'           => [404, 'Nie ma tu nic.', null, null],
     ];
 
@@ -95,6 +98,14 @@ final class Intake
      * A client tells a `503` by its status, never by its code or its body.
      */
     public const MOCK_SCENARIOS = ['503-bez-kodu', '503-nie-json'];
+
+    /**
+     * The three `503`s of the gateway's key store, answered before routing, so on both
+     * routes and before the synchronous route's switch. Each carries `ponow_za_s` in the
+     * body and the same number in a `Retry-After` header (the only refusals that have one).
+     * They are transient: the key is not dead and stays configured.
+     */
+    public const KEY_STORE_CODES = ['klucz_odtwarzany', 'magazyn_kluczy_nieuzgodniony', 'magazyn_niedostepny'];
 
     /** Codes only the batch route sends ({@see batchCodes}). */
     private const BATCH_ONLY = [
@@ -178,6 +189,9 @@ final class Intake
         if (!$this->knowsKey($key)) {
             return self::refuse('brak_klucza');
         }
+        if (in_array($force, self::KEY_STORE_CODES, true)) {
+            return self::refuse($force);
+        }
         if ($force !== null && $force !== '') {
             return $this->forced($force, true);
         }
@@ -218,6 +232,10 @@ final class Intake
     {
         if (!$this->knowsKey($key)) {
             return self::refuse('brak_klucza');
+        }
+        // The key store answers before routing: also while the route is closed.
+        if (in_array($force, self::KEY_STORE_CODES, true)) {
+            return self::refuse($force);
         }
         // Closed, the route is absent: the class, the body and a forced code are not looked at.
         if (!$this->cfg->syncOpen) {
@@ -481,7 +499,7 @@ final class Intake
     /**
      * The gateway's error shape, `{blad: {kod, komunikat, ponow_za_s?, element?}}`.
      *
-     * @return array{status:int,body:array}
+     * @return array{status:int,body:array,headers?:array<string,string>}
      */
     private static function answer(int $status, string $code, string $message,
         ?int $retryS = null, ?int $position = null): array
@@ -493,6 +511,10 @@ final class Intake
         if ($position !== null) {
             $error['element'] = $position;
         }
-        return ['status' => $status, 'body' => ['blad' => $error]];
+        $answer = ['status' => $status, 'body' => ['blad' => $error]];
+        if ($retryS !== null && in_array($code, self::KEY_STORE_CODES, true)) {
+            $answer['headers'] = ['Retry-After' => (string)$retryS];
+        }
+        return $answer;
     }
 }

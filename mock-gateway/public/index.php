@@ -35,6 +35,9 @@ if (in_array($path, ['/api/v1/b2b/oceny', '/api/b2b/oceny'], true) && $method ==
 
 http_response_code($answer['status']);
 header('Cache-Control: no-store');
+foreach ($answer['headers'] ?? [] as $name => $value) {
+    header($name . ': ' . $value);
+}
 if (isset($answer['raw'])) {
     // A mock-only scenario: a body that is not JSON (`X-Minos-Mock-Error: 503-nie-json`).
     header('Content-Type: text/html; charset=utf-8');

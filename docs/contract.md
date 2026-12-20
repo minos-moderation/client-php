@@ -12,7 +12,8 @@ enumeration values stay exactly as below, whatever the naming of the code.
 
 ## Status
 
-This copy follows the gateway's documentation as of **2026-10-28**.
+This copy follows the gateway's documentation as of **2026-10-28**, plus the three
+[key-store `503`s](#the-key-stores-503s) the gateway has answered since 2026-11-09.
 
 The batch route, [`POST /api/v1/b2b/oceny`](#post-apiv1b2boceny), has been **open in
 production** since 2026-10-25. It is the route the Minos plugins use: the gateway accepts
@@ -62,6 +63,26 @@ store, issued by the operator. The record decides everything; no request header 
 
 A B2B key is refused on the gateway's other routes with `403 nie_ta_powierzchnia`.
 
+### The key store's `503`s
+
+Only a `401` means the key is dead. Since 2026-11-09 the gateway answers three situations
+of its key store with a `503`, never with `401 brak_klucza`. They are answered **before
+routing**, so both B2B routes send them, whatever the route's own switch says, and each
+carries the wait twice: `ponow_za_s` in the body **and** a `Retry-After` header with the same
+number of seconds.
+
+| HTTP | `kod` | When | Wait |
+|---|---|---|---|
+| 503 | `klucz_odtwarzany` | the key's record was evicted from the gateway's store; the portal's reconciliation puts it back | 300 s |
+| 503 | `magazyn_kluczy_nieuzgodniony` | the store was emptied (a restart) and the portal has not reconciled it yet | 300 s |
+| 503 | `magazyn_niedostepny` | the key store's Redis failed | 30 s |
+
+They are transient. Wait the given time and send again with the **same** key; never mark
+the key revoked, never ask the operator for a new one and never tell the forum's
+administrator that the key is invalid. The comment has no verdict yet and the key stays
+configured. The waits are the gateway's defaults: read `ponow_za_s` (or `Retry-After`),
+never these numbers.
+
 ## `POST /api/v1/b2b/oceny`
 
 Send a batch and get **`202` at once**. Each verdict arrives later, as a signed `POST` to
@@ -102,7 +123,8 @@ item's position (from 0) in `blad.element`, and nothing of the batch is queued.
 ### Errors
 
 Every refusal has the shape `{"blad": {"kod", "komunikat", "ponow_za_s"?, "element"?}}`.
-`ponow_za_s` travels in the body; there is no `Retry-After` header.
+`ponow_za_s` travels in the body. A `Retry-After` header comes only with the three
+[key-store `503`s](#the-key-stores-503s), with the same number; no other refusal has one.
 
 | HTTP | `kod` | When |
 |---|---|---|
@@ -122,10 +144,13 @@ Every refusal has the shape `{"blad": {"kod", "komunikat", "ponow_za_s"?, "eleme
 | 429 | `kolejka_pelna` | the gateway's queue is full: it holds 350 comments (`ponow_za_s`) |
 | 429 | `limit_minutowy_klucza` / `limit_dobowy_klucza` / `limit_w_locie_klucza` / `limit_globalny_b2b` | the key's limits, or the shared B2B ceiling (`ponow_za_s`) |
 | 503 | `kolejka_niedostepna` | the queue cannot work right now |
+| 503 | `klucz_odtwarzany` / `magazyn_kluczy_nieuzgodniony` / `magazyn_niedostepny` | the key store, which the gateway answers before the checks below: transient, never a dead key (`ponow_za_s` and `Retry-After`, see [the key store's `503`s](#the-key-stores-503s)) |
 | 404 | `nie_znaleziono` | B2B is off on this gateway |
 
-A missing or unknown key gets `401 brak_klucza` before anything else, and a body over its
-ceiling is refused before it is parsed. The other checks run in this order:
+A key the key store cannot read gets one of the key store's `503`s, not `401`, before
+anything else. A missing key, or one the store reads and does not know, gets
+`401 brak_klucza`, and a body over its ceiling is refused before it is parsed. The other
+checks run in this order:
 1. the webhook;
 2. the queue's readiness;
 3. the batch;
@@ -138,9 +163,12 @@ count **requests**, not items.
 
 **What a plugin does with a refusal:**
 - On `429` and `503`, keep the comment pending and retry after `ponow_za_s`, or after a
-  backoff when that field is missing.
+  backoff when that field is missing. A `503` is never a reason to mark the key invalid: the
+  key store's three are transient (see [above](#the-key-stores-503s)), and the key stays
+  configured.
 - On `4xx` other than `429`, the request is wrong and retrying will not help. Treat it
-  as a configuration error and show it to the forum's administrator.
+  as a configuration error and show it to the forum's administrator. Only `401` says the
+  key itself is refused.
 
 ### The queue and the assessment
 
@@ -405,8 +433,8 @@ its context and its verdict live only as long as the request.
 
 ### Errors
 
-The same shape, `{"blad": {"kod", "komunikat", "ponow_za_s"?}}`, with no `element` and no
-`Retry-After` header.
+The same shape, `{"blad": {"kod", "komunikat", "ponow_za_s"?}}`, with no `element`, and a
+`Retry-After` header only with the three [key-store `503`s](#the-key-stores-503s).
 
 | HTTP | `kod` | When |
 |---|---|---|
@@ -422,10 +450,12 @@ The same shape, `{"blad": {"kod", "komunikat", "ponow_za_s"?}}`, with no `elemen
 | 413 | `za_duze_zadanie` | the body is over its ceiling, before it is parsed: 101,920 bytes, so the longest comment and a full context fit however they are escaped: 3000 × 12 + 1024 + 8 × (500 × 12 + 64) + 16,384 (3000 characters as escaped surrogate pairs, the default of `json_encode`, are 36,012 bytes) |
 | 429 | `limit_minutowy_klucza` / `limit_dobowy_klucza` / `limit_w_locie_klucza` / `limit_globalny_b2b` | the key's limits, or the shared B2B ceiling (`ponow_za_s`) |
 | 503 | `silnik_przeciazony` | the engine cannot take the comment right now, and nothing was assessed (`ponow_za_s`, in the body only) |
+| 503 | `klucz_odtwarzany` / `magazyn_kluczy_nieuzgodniony` / `magazyn_niedostepny` | the key store, answered before every check below, a closed route's `404` included: transient, never a dead key (`ponow_za_s` and `Retry-After`, see [the key store's `503`s](#the-key-stores-503s)) |
 | 404 | `nie_znaleziono` | the route is closed (see [Status](#status)), or B2B is off on this gateway: any key gets it, whatever its class and the body, and nothing is assessed |
 
-A missing or unknown key gets `401 brak_klucza` before any other check. Then the checks
-run in this order:
+A key the key store cannot read gets one of its `503`s before any other check. A missing key,
+or one the store reads and does not know, gets `401 brak_klucza`. Then the checks run in
+this order:
 1. the route's switch: closed, the route answers `404 nie_znaleziono`;
 2. the key's surface and class;
 3. the body's size;
@@ -438,6 +468,8 @@ run in this order:
 **What a client does with a refusal:**
 - On `429` and **every** `503`, whatever its `kod`, the comment has no verdict yet: apply
   the fail-open or fail-closed setting now, or retry after `ponow_za_s` (after a backoff
-  when that field is missing). Tell a `503` by its status, never by its code.
+  when that field is missing). Tell a `503` by its status, never by its code. No `503` marks
+  the key invalid: the key store's three (`klucz_odtwarzany`, `magazyn_kluczy_nieuzgodniony`,
+  `magazyn_niedostepny`) are transient, and the key stays configured.
 - On `4xx` other than `429`, the request is wrong and retrying will not help. Treat it
   as a configuration error and show it to the forum's administrator.

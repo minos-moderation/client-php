@@ -150,6 +150,36 @@ final class EndToEndTest extends MockTestCase
     }
 
     /**
+     * The gateway's three key-store `503`s over HTTP, on both routes (the synchronous one
+     * open and closed): the wait travels in the body as `ponow_za_s` and in a `Retry-After`
+     * header with the same number, and nothing is queued. A refusal that is not one of the
+     * three has no `Retry-After`.
+     */
+    public function testTheKeyStore503sCarryTheWaitInTheBodyAndInRetryAfterOverHttp(): void
+    {
+        $waits = ['klucz_odtwarzany' => 300, 'magazyn_kluczy_nieuzgodniony' => 300, 'magazyn_niedostepny' => 30];
+        $key = 'X-Gateway-Key: ' . Config::DEFAULT_KEY;
+        foreach (['1' => 'open', '0' => 'closed'] as $sync => $label) {
+            $port = $this->serve(__DIR__ . '/../../mock-gateway/public', null,
+                ['MINOS_MOCK_DATA_DIR' => $this->dir, 'MINOS_MOCK_SYNC' => (string)$sync]);
+            foreach (['/api/v1/b2b/oceny', '/api/v1/b2b/ocena'] as $path) {
+                foreach ($waits as $code => $wait) {
+                    [$status, $answer, $headers] = $this->postWithHeaders("http://127.0.0.1:{$port}{$path}",
+                        [$key, 'X-Minos-Mock-Error: ' . $code], '{}');
+                    $where = "{$code} on {$path}, synchronous route {$label}";
+                    self::assertSame([503, $code, $wait], [$status, $answer['blad']['kod'], $answer['blad']['ponow_za_s']], $where);
+                    self::assertSame((string)$wait, $headers['retry-after'] ?? null, $where);
+                }
+            }
+            [$status, , $headers] = $this->postWithHeaders("http://127.0.0.1:{$port}/api/v1/b2b/oceny",
+                [$key, 'X-Minos-Mock-Error: kolejka_pelna'], '{}');
+            self::assertSame(429, $status);
+            self::assertArrayNotHasKey('retry-after', $headers, 'only the key store\'s 503s have the header');
+        }
+        self::assertSame([], glob($this->dir . '/*') ?: [], 'nothing is queued');
+    }
+
+    /**
      * The mock-only answers a client must survive: a `503` without a `kod`, a `503` that is
      * not JSON, and a delivery that is signed but carries no readable payload.
      */
@@ -284,6 +314,37 @@ final class EndToEndTest extends MockTestCase
         $type = (string)curl_getinfo($handle, CURLINFO_CONTENT_TYPE);
         curl_close($handle);
         return [$status, $answer, $type];
+    }
+
+    /**
+     * A POST whose response headers are kept.
+     *
+     * @param array<int,string> $headers
+     * @return array{0:int,1:array,2:array<string,string>} Status, JSON body, headers by lower-case name.
+     */
+    private function postWithHeaders(string $url, array $headers, string $body): array
+    {
+        $seen = [];
+        $handle = curl_init($url);
+        curl_setopt_array($handle, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => $body,
+            CURLOPT_HTTPHEADER     => $headers,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_PROXY          => '',
+            CURLOPT_TIMEOUT        => 10,
+            CURLOPT_HEADERFUNCTION => static function ($curl, string $line) use (&$seen): int {
+                if (strpos($line, ':') !== false) {
+                    [$name, $value] = explode(':', $line, 2);
+                    $seen[strtolower($name)] = trim($value);
+                }
+                return strlen($line);
+            },
+        ]);
+        $answer = (string)curl_exec($handle);
+        $status = (int)curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
+        curl_close($handle);
+        return [$status, (array)json_decode($answer, true), $seen];
     }
 
     /**

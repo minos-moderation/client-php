@@ -3,6 +3,29 @@
 What changes in `minos-moderation/client-php`, release by release. The version policy is at
 the end of this file.
 
+## Unreleased
+
+Collected for 0.3.0 (a contract copy brought up to the gateway is a minor version).
+
+### The contract
+
+- The gateway's three key-store `503`s, answered since 2026-11-09 before routing and so on
+  both B2B routes: `klucz_odtwarzany` and `magazyn_kluczy_nieuzgodniony` (wait 300 s) and
+  `magazyn_niedostepny` (30 s). Each carries `ponow_za_s` in the body and the same number in a
+  `Retry-After` header, the only refusals that have one; the sentences that said the
+  header never comes are corrected. They are transient: the comment stays pending and the
+  key stays configured; only `401` means a dead key (client-php#16).
+
+### The package
+
+- `docs/plugin-behaviour.md` adds **F11**: a `503` never invalidates the key; the
+  administrator sees the `kod` and that the plugin is waiting, never "the key is invalid".
+
+### The mock gateway
+
+- `X-Minos-Mock-Error` takes the three key-store codes on both routes, answered before the
+  synchronous route's switch, with `Retry-After`.
+
 ## 0.2.1
 
 The shared plugin rules after the plugins' series of 2026-11-05, so that the rules the

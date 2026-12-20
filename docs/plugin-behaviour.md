@@ -71,6 +71,13 @@ rule is stated, and the [index](#index) names them all.
   maintenance mode, a closed forum, a read-only mode, a load limit) is a lost verdict unless
   it is a non-`2xx`, which the gateway retries: either the receiver runs in that state, or
   the platform's answer there is a non-`2xx`.
+- **F11** A `503` never invalidates the key. Only `401` means the key is dead. The gateway's
+  three key-store `503`s (`klucz_odtwarzany`, `magazyn_kluczy_nieuzgodniony`,
+  `magazyn_niedostepny`) are transient: the comment stays pending, the plugin waits
+  `ponow_za_s` (the `Retry-After` header carries the same number) and sends again with the
+  **same** key, which stays configured, never marked revoked or replaced. The forum's
+  administrator sees the reason in the plugin's log or status page: the `kod` and that it
+  is waiting, never "the key is invalid" (F5a and F5c apply as for any `503`).
 
 ## What is sent
 
@@ -204,6 +211,7 @@ rule is stated, and the [index](#index) names them all.
 | `F8` | switched on without a usable configuration: the failure mode; a fresh install is off | 2026-10-28 |
 | `F9` | switched on again: what waited is re-sent with a fresh time-out | 2026-10-28 |
 | `F10` | the receiver answers `2xx` only for a stored verdict; a platform page in its place must be a non-`2xx` | 2026-11-05 |
+| `F11` | a `503` never invalidates the key: the key store's three are transient, the comment stays pending, the same key is tried again after `ponow_za_s` | 2026-12-14 |
 | `S1` | `tekst` is what the reader sees, `title`/`alt` included; nothing hidden (an `href`, an image's address) is added | 2026-09-30, extended 2026-10-28 and 2026-11-05 |
 | `S2` | links, domains, first post; never account data; an image's address is not a link | 2026-09-30, extended 2026-11-05 |
 | `S3` | an edit of a waiting post is `<id>.<n>`; an older revision's verdict is ignored; Discourse's accepted exemption | 2026-09-30, extended 2026-11-05 |
