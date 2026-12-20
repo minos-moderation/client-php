@@ -54,9 +54,13 @@ store, issued by the operator. The record decides everything; no request header 
   the key's record lists it, and also when it is the key's first profile and the request
   names none;
 - **the key's own limits**: per minute, per day and in flight. Exceeding one is a `429` for
-  that key alone. On top of them sits a global B2B ceiling that all keys share, 600
-  requests an hour at the gateway's defaults: only a request the key's own limits admitted
-  counts towards it, and a refusal by the ceiling spends none of the key's allowance;
+  that key alone. On top of them sits a global B2B ceiling that all keys share, per **clock
+  hour in UTC**: only a request the key's own limits admitted counts towards it, and a
+  refusal by the ceiling (`limit_globalny_b2b`) spends none of the key's allowance, with
+  `ponow_za_s` running to the full hour. The number is not copied here: the gateway
+  publishes it in its facts file (`gateway-facts.v1.json`, `b2b.limits.GATEWAY_B2B_RATE_GLOBAL_HOUR`,
+  with the window in `b2b.global_hour_window`, `clock_hour_utc`), the source of record, and a
+  client reads the wait from `ponow_za_s`, never from a number of its own;
 - **the webhook**: its URL, the hosts a delivery may go to, and its secret. The secret is
   printed once, when the key is issued.
 
