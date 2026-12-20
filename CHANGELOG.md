@@ -3,51 +3,75 @@
 What changes in `minos-moderation/client-php`, release by release. The version policy is at
 the end of this file.
 
-## Unreleased
+## 0.3.0
 
-Collected for 0.3.0 (a contract copy brought up to the gateway is a minor version).
+The contract's copy brought up to the gateway's documentation of its report routes (in
+production since 2026-12-07) and of its key-store `503`s (since 2026-11-09), with the mock
+and the shared plugin rules that follow. `src/` is that of 0.2.1: **no public method
+changes**, so a plugin needs no code change to read a verdict. It is a minor version under
+the version policy (a contract copy brought up to the gateway), so a plugin on `^0.2` does
+not take it by itself: it moves to `^0.3` in a change of its own, and implements the new
+rules (F11, R1 to R7) there.
 
 ### The contract
 
-- The gateway's three key-store `503`s, answered since 2026-11-09 before routing and so on
-  both B2B routes: `klucz_odtwarzany` and `magazyn_kluczy_nieuzgodniony` (wait 300 s) and
-  `magazyn_niedostepny` (30 s). Each carries `ponow_za_s` in the body and the same number in a
-  `Retry-After` header, the only refusals that have one; the sentences that said the
-  header never comes are corrected. They are transient: the comment stays pending and the
-  key stays configured; only `401` says the key itself is refused (client-php#16).
-
-- The two routes a client reports a wrong verdict with, in production since 2026-12-07:
-  `POST /api/v1/b2b/zgloszenia` (the two labels, the verdict's `wersja`, the `profil`, and
-  the comment's text only with `zgoda: true`; the answer says whether the text was relayed:
-  `przekazane`, `bez_tresci`, `wylaczone`, `odrzucone`) and `POST /api/v1/b2b/zgloszenia/wycofanie`
-  (one report by `id`, or `wszystkie: true`), with every new code
-  (`bledna_wersja`, `bledna_etykieta`, `brak_roznicy`, `brak_zgody`,
+- **Wrong-verdict reports and consent withdrawal** (client-php#17):
+  `POST /api/v1/b2b/zgloszenia` (the two labels, the verdict's `wersja`, the `profil`, and the
+  comment's text only with `zgoda: true`; the answer says whether the text was relayed:
+  `przekazane`, `bez_tresci`, `wylaczone`, `odrzucone`) and
+  `POST /api/v1/b2b/zgloszenia/wycofanie` (one report by `id`, or `wszystkie: true`), with
+  every new code: `bledna_wersja`, `bledna_etykieta`, `brak_roznicy`, `brak_zgody`,
   `tekst_bez_zmiany_kwalifikacji`, `limit_zgloszen_klucza`, `licznik_niedostepny`,
-  `przekazanie_nieudane`, `limit_wycofan_klucza`, `wycofanie_niedostepne`, `wycofanie_nieudane`)
-  (client-php#17).
+  `przekazanie_nieudane`, `limit_wycofan_klucza`, `wycofanie_niedostepne` and
+  `wycofanie_nieudane`. A report sent twice is counted twice; a `502 przekazanie_nieudane`
+  was not counted and is sent again; a withdrawal is retried until a `200`.
+- **The key store's three `503`s** (client-php#16): `klucz_odtwarzany` and
+  `magazyn_kluczy_nieuzgodniony` (300 s), `magazyn_niedostepny` (30 s), answered before routing
+  on both B2B routes with `ponow_za_s` in the body and the same number in a `Retry-After`
+  header (the only refusals with one; the sentences that said no header ever comes are
+  corrected). They are transient: the comment stays pending and the key stays configured;
+  only `401` says the key itself is refused.
+- **The global B2B ceiling** (client-php#18) is no longer copied by hand: the contract cites
+  the gateway's facts file (`gateway-facts.v1.json`, `b2b.limits.GATEWAY_B2B_RATE_GLOBAL_HOUR`,
+  window `b2b.global_hour_window` = `clock_hour_utc`) as the source of the number, and says the
+  window is the clock hour in UTC.
+- The status says what the copy follows: 2026-10-28 plus the two additions above, each with
+  its date. Everything else in the copy is unchanged.
 
 ### The vectors
 
-- `vectors/public-api.v1.json`: the gateway's export of its public API (`public-api/v1`), byte
-  for byte. The tests hold the contract's codes, statuses and `przekazanie` values to it, and
-  the library's category labels to its `B2bCategory`.
+- `vectors/public-api.v1.json`: the gateway's export of its public API (`public-api/v1`,
+  digest `6d2b6cb72bb8ca1b15122a60bf1ad8eddd4b46584d7a2d4f5c9f8c8fc9a048dc`), byte for byte.
+  The tests hold the contract's codes, statuses and `przekazanie` values to it, and the
+  library's category labels to its `B2bCategory`. It carries the answers and codes of the
+  report routes, not their request schema.
 
 ### The package
 
-- `docs/plugin-behaviour.md` adds **R1** to **R7**, the rules for reporting a moderator's
-  decision against a verdict and for withdrawing consent: what is reported and when, what is
-  sent, the consent setting (off by default), what each answer means, one report per
-  decision, a withdrawal that is never dropped, and withdrawing everything before the key
-  goes.
-- `docs/plugin-behaviour.md` adds **F11**: a `503` never invalidates the key; the
-  administrator sees the `kod` and that the plugin is waiting, never "the key is invalid".
+- `docs/plugin-behaviour.md` adds **F11** (a `503` never invalidates the key; the
+  administrator sees the `kod` and that the plugin waits) and **R1** to **R7**, the rules for
+  reporting a moderator's decision against a verdict and for withdrawing consent: what is
+  reported and when, what is sent, the consent setting (off by default), what each answer
+  means, one report per decision, a withdrawal that is never dropped (also with the plugin
+  switched off), and withdrawing everything before the key is revoked or the plugin
+  uninstalled.
+- The README names the new routes in the mock's manual and the vectors folder.
 
 ### The mock gateway
 
-- Both report routes, with every refusal, `MINOS_MOCK_RELAY` for the relay's answer and
-  `relayed.json` for the texts a withdrawal deletes; `X-Minos-Mock-Error` takes their codes.
-- `X-Minos-Mock-Error` takes the three key-store codes on both routes, answered before the
-  synchronous route's switch, with `Retry-After`.
+- Both report routes with every refusal; `MINOS_MOCK_RELAY` (`przekazane`, `wylaczone`,
+  `odrzucone`) sets the relay's answer for a consented text, and `relayed.json` in the data
+  directory keeps those texts so that a test sees a withdrawal by `id` and by `wszystkie`
+  work (a mock-only difference: the gateway keeps none of it).
+- `X-Minos-Mock-Error` takes each new route's codes, and the three key-store codes on every
+  route, answered before the synchronous route's switch, with `Retry-After`.
+
+### Known differences from the gateway
+
+The mock has no report or withdrawal pools (`limit_zgloszen_klucza` and `limit_wycofan_klucza`
+come only through `X-Minos-Mock-Error`), no clock-hour ceiling, and answers a forced
+`przekazanie_nieudane` without simulating a relay. A plugin built on 0.2.x keeps working: it
+reports nothing, so it never meets the new routes.
 
 ## 0.2.1
 
