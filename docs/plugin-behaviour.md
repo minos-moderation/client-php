@@ -229,7 +229,7 @@ The pilot's false-block rate is measured from these reports.
   taking consent back) and a failing row (F6). A text a pending report still holds is deleted
   with the withdrawal.
 - **R7** Before the forum's key is revoked or the plugin is uninstalled, it withdraws
-  everything (`wszystkie: true`) and waits for the `200`: a revoked key can withdraw nothing,
+  everything (`wszystkie: true`) and waits for the `200`, for a bounded time its README names, never blocking the uninstall on a gateway that keeps refusing (the plugin then says what is left): a revoked key can withdraw nothing,
   and the texts it relayed then stay with the review until its retention ends. The
   plugin's README says so, and says what a withdrawal that could not be sent leaves behind. A
   pending report holding a text is part of the plugin's own data (A8).

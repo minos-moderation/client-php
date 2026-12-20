@@ -27,7 +27,7 @@ rules (F11, R1 to R7) there.
   was not counted and is sent again; a withdrawal is retried until a `200`.
 - **The key store's three `503`s** (client-php#16): `klucz_odtwarzany` and
   `magazyn_kluczy_nieuzgodniony` (300 s), `magazyn_niedostepny` (30 s), answered before routing
-  on both B2B routes with `ponow_za_s` in the body and the same number in a `Retry-After`
+  on every B2B route, the report routes included, with `ponow_za_s` in the body and the same number in a `Retry-After`
   header (the only refusals with one; the sentences that said no header ever comes are
   corrected). They are transient: the comment stays pending and the key stays configured;
   only `401` says the key itself is refused.
@@ -35,13 +35,13 @@ rules (F11, R1 to R7) there.
   the gateway's facts file (`gateway-facts.v1.json`, `b2b.limits.GATEWAY_B2B_RATE_GLOBAL_HOUR`,
   window `b2b.global_hour_window` = `clock_hour_utc`) as the source of the number, and says the
   window is the clock hour in UTC.
-- The status says what the copy follows: 2026-10-28 plus the two additions above, each with
-  its date. Everything else in the copy is unchanged.
+- The status says what the copy follows: 2026-10-28 plus the key-store `503`s and the report
+  routes, each with its date. Everything else in the copy is unchanged.
 
 ### The vectors
 
 - `vectors/public-api.v1.json`: the gateway's export of its public API (`public-api/v1`,
-  digest `6d2b6cb72bb8ca1b15122a60bf1ad8eddd4b46584d7a2d4f5c9f8c8fc9a048dc`), byte for byte.
+  its own `sha256` field over `body`, keys sorted, is `6d2b6cb72bb8ca1b15122a60bf1ad8eddd4b46584d7a2d4f5c9f8c8fc9a048dc`), byte for byte.
   The tests hold the contract's codes, statuses and `przekazanie` values to it, and the
   library's category labels to its `B2bCategory`. It carries the answers and codes of the
   report routes, not their request schema.
@@ -56,7 +56,9 @@ rules (F11, R1 to R7) there.
   reported and when, what is sent, the consent setting (off by default), what each answer
   means, one report per decision, a withdrawal that is never dropped (also with the plugin
   switched off), and withdrawing everything before the key is revoked or the plugin
-  uninstalled.
+  uninstalled, without blocking the uninstall on a gateway that keeps refusing.
+- **F3 is extended** (2026-12-20): a withdrawal of consent (R6) is the one thing a switched-off
+  plugin still sends and retries; waiting reports are kept, not sent (R4), and fall under A8.
 - The README names the new routes in the mock's manual and the vectors folder.
 
 ### The mock gateway
@@ -71,7 +73,9 @@ rules (F11, R1 to R7) there.
 ### Known differences from the gateway
 
 The mock has no report or withdrawal pools (`limit_zgloszen_klucza` and `limit_wycofan_klucza`
-come only through `X-Minos-Mock-Error`), no clock-hour ceiling, and answers a forced
+come only through `X-Minos-Mock-Error`), no clock-hour ceiling, a withdrawal that still
+answers `200` with `MINOS_MOCK_RELAY=wylaczone` (`wycofanie_niedostepne` comes only through
+`X-Minos-Mock-Error`), and answers a forced
 `przekazanie_nieudane` without simulating a relay. A plugin built on 0.2.x keeps working: it
 reports nothing, so it never meets the new routes.
 

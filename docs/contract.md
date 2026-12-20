@@ -18,7 +18,7 @@ two routes a client reports a wrong verdict with, [`POST /api/v1/b2b/zgloszenia`
 and [`POST /api/v1/b2b/zgloszenia/wycofanie`](#post-apiv1b2bzgloszeniawycofanie), which the
 gateway opened on 2026-12-07 (the date is the gateway's, as client-php#17 records it). Their answers and codes are checked against the gateway's own export of its
 public API, vendored as `vectors/public-api.v1.json` byte for byte (schema `public-api/v1`,
-digest `6d2b6cb72bb8ca1b15122a60bf1ad8eddd4b46584d7a2d4f5c9f8c8fc9a048dc`). The export's
+its own `sha256` field over `body`, keys sorted, is `6d2b6cb72bb8ca1b15122a60bf1ad8eddd4b46584d7a2d4f5c9f8c8fc9a048dc`). The export's
 closed list of error codes does not yet name the key store's three `503`s, which the gateway's
 documentation does: a difference of the gateway's own, so a client never rejects an answer
 for a `kod` it does not know, and tells a `503` by its status. The requests are
@@ -84,7 +84,7 @@ A B2B key is refused on the gateway's other routes with `403 nie_ta_powierzchnia
 
 Only a `401` says the key itself is refused. Since 2026-11-09 the gateway answers three situations
 of its key store with a `503`, never with `401 brak_klucza`. They are answered **before
-routing**, so both B2B routes send them, whatever the route's own switch says, and each
+routing**, so every B2B route sends them (the report routes included), whatever the route's own switch says, and each
 carries the wait twice: `ponow_za_s` in the body **and** a `Retry-After` header with the same
 number of seconds.
 
