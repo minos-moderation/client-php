@@ -16,7 +16,7 @@ Collected for 0.3.0 (a contract copy brought up to the gateway is a minor versio
   header never comes are corrected. They are transient: the comment stays pending and the
   key stays configured; only `401` says the key itself is refused (client-php#16).
 
-- The two routes a client reports a wrong verdict with, in production since 2026-12-07:
+- The two routes a client reports a wrong verdict with, opened by the gateway on 2026-12-07:
   `POST /api/v1/b2b/zgloszenia` (the two labels, the verdict's `wersja`, the `profil`, and
   the comment's text only with `zgoda: true`; the answer says whether the text was relayed:
   `przekazane`, `bez_tresci`, `wylaczone`, `odrzucone`) and `POST /api/v1/b2b/zgloszenia/wycofanie`
@@ -31,6 +31,9 @@ Collected for 0.3.0 (a contract copy brought up to the gateway is a minor versio
 - `vectors/public-api.v1.json`: the gateway's export of its public API (`public-api/v1`), byte
   for byte. The tests hold the contract's codes, statuses and `przekazanie` values to it, and
   the library's category labels to its `B2bCategory`.
+  The export's closed list of error codes does not yet name the key store's three `503`s,
+  which the gateway's documentation does (a difference of the gateway's own; the file stays
+  as it is, and a client tells a `503` by its status).
 
 ### The package
 

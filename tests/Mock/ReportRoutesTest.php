@@ -17,7 +17,32 @@ final class ReportRoutesTest extends MockTestCase
     private const VERSION = '3f0c9a41d2b7e8c5';
     private const TEXT = 'Dzięki za artykuł, przyda się na weekend.';
 
-    /** @return array<string,mixed> The gateway's own example of a report (`b2b-report-false-block`). */
+    /**
+     * Every example the gateway's export gives for the two routes, replayed through the mock:
+     * the same status and the same answer, whole.
+     */
+    public function testTheMockAnswersEveryExampleOfTheGatewaysExportExactly(): void
+    {
+        $export = json_decode((string)file_get_contents(__DIR__ . '/../../vectors/public-api.v1.json'), true);
+        $replayed = 0;
+        foreach ($export['body']['x-examples'] as $example) {
+            if (!in_array($example['route'] ?? '', ['POST /api/v1/b2b/zgloszenia', 'POST /api/v1/b2b/zgloszenia/wycofanie'], true)) {
+                continue;
+            }
+            $cfg = $this->config();
+            $body = (string)json_encode($example['request']);
+            $intake = new Intake($cfg);
+            $answer = $example['route'] === 'POST /api/v1/b2b/zgloszenia'
+                ? $intake->handleReport($cfg->key, null, $body)
+                : $intake->handleWithdrawal($cfg->key, null, $body);
+            self::assertSame($example['status'], $answer['status'], $example['name']);
+            self::assertEquals($example['answer'], $answer['body'], $example['name']);
+            $replayed++;
+        }
+        self::assertSame(5, $replayed, 'the export gives five examples for the two routes');
+    }
+
+    /** @return array<string,mixed> A report in the shape of the gateway's example (`b2b-report-false-block`). */
     private static function report(array $over = []): array
     {
         return $over + ['id' => 'kom-1002', 'wersja' => self::VERSION,

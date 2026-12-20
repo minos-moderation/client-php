@@ -66,7 +66,7 @@ final class Config
     public $syncOpen;
 
     /**
-     * @var string What the stand-in for the walidator does with a consented report text:
+     * @var string What the stand-in for the review does with a consented report text:
      *     {@see RELAY_TAKEN} (the default), {@see RELAY_OFF} or {@see RELAY_REFUSED}.
      */
     public $relay;
