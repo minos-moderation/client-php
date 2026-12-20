@@ -27,7 +27,9 @@ rule is stated, and the [index](#index) names them all.
 - **F2** The minimum time-out is 20 minutes: a shorter one publishes or holds before the
   gateway answers under load.
 - **F3** Switched off means the plugin does nothing: the receiver answers 404, nothing is
-  submitted, retried or swept, and the switch releases nothing already held.
+  submitted, retried or swept, and the switch releases nothing already held. The one
+  exception is a withdrawal of consent (R6), which a switched-off plugin still sends and
+  retries; a report waiting to be sent is not sent while it is off (R4).
 - **F4** The receiver refuses with 401 when no usable secret is stored; a signature check
   against an empty secret is never "valid".
 - **F5a** 429, any 5xx, network failures and a 2xx that does not accept the item are
@@ -176,8 +178,9 @@ consent, relays the comment's text to a human review ([the contract](contract.md
 The pilot's false-block rate is measured from these reports.
 
 - **R1** A plugin reports when a **moderator** decides against a verdict it holds: restoring
-  a post the gateway blocked (`zablokowane` → `bezpieczne`), or hiding or removing one the
-  gateway let through (to `zablokowane`). It reports nothing for a post without a verdict
+  a post the gateway blocked (`zablokowane` → `bezpieczne`), or hiding one the gateway let
+  through (to `zablokowane`) as a moderation decision. A deletion the author asked for, or
+  one made for a reason that is not about the verdict, is no report. It reports nothing for a post without a verdict
   (`nieocenione`, a time-out, an unsent post), for a decision of its own (the failure mode,
   a late verdict, A3, A6) or for an edit by a person who is not a moderator. A moderator's
   decision is reported once, when it is made.
@@ -191,24 +194,37 @@ The pilot's false-block rate is measured from these reports.
 - **R3** The post's text leaves the forum only behind an explicit consent setting of the
   forum (`zgoda: true`), which is **off by default**, says in the administrator's words what
   is sent and where, and is switched on by a person, never by an upgrade. The text is the text
-  that was assessed (A1), sent only when the report changes `kwalifikacja`. Without the
-  consent a report has labels and numbers only.
+  that was assessed (A1), sent only when the report changes `kwalifikacja`. The consent is
+  read when the report is **sent**, not when it is queued: a report queued under a consent
+  that has been withdrawn since goes without its text. Without the consent a report has
+  labels and numbers only.
 - **R4** What a plugin does with the gateway's answer: `200` is final, whatever
   `przekazanie` says. `wylaczone` and `bez_tresci` are no error; `odrzucone` is a counted report
   whose text the review did not take: the plugin tells the forum's administrator that the
-  consented text was lost and does not send it again. `502 przekazanie_nieudane`, `429` and
-  `503` (F11 for the key store's) mean the report was not counted: the plugin keeps it and
-  sends the **same** report again, after `ponow_za_s` when the answer gives one. Any other
-  `4xx` is a configuration error (F5b): logged by its code, never resent.
+  consented text was lost and does not send it again. `502 przekazanie_nieudane`, `429`,
+  `503` (F11 for the key store's), any other `5xx`, a time-out and a failed connection mean
+  the report was not counted, or that nothing is known: the plugin keeps it and sends the
+  **same** report again (a report counted twice is the safer error, a lost one is not), after
+  `ponow_za_s` when the answer gives one, else after a pause that starts at 60 seconds, doubles
+  and stops growing at one hour (F5a). Any other `4xx` is a configuration error (F5b): logged
+  by its code, told to the administrator, never resent. While the plugin is switched off
+  (F3) its waiting reports are kept, not sent, and fall under A8's 30 days.
 - **R5** A report sent twice is counted twice, so a plugin sends one report per moderator
   decision: it records that a decision was reported before it sends, and a retry of a report
   the gateway did not count (R4) is the same report, not a second one. A moderator who
   reverses the decision makes a new decision, with its own report.
 - **R6** A withdrawal is not dropped. The plugin sends `wszystkie: true` when the forum
   switches the consent setting off, and `id` (the item id the report used) when a person asks
-  for one reported post to be taken out of review. A `429`, `502` or `503` leaves the
-  consent standing: the plugin keeps the withdrawal and sends it again, after `ponow_za_s`
-  when the answer gives one, until a `200`, which is final whether or not anything was found.
+  for one reported post to be taken out of review. A `429`, `502`, `503` or any other `5xx`, a
+  time-out and a failed connection leave the consent standing: the plugin keeps the
+  withdrawal and sends it again, after `ponow_za_s` when the answer gives one, else after the
+  pause of R4, until a `200`, which is final whether or not anything was found. A `4xx` other
+  than `429` (a `401`, a malformed request) cannot be cured by sending again: it is logged by
+  its code and told to the administrator, who still has the consent to take back at the
+  review by hand, and the withdrawal stays queued until the configuration is mended. A
+  withdrawal waits for any report carrying text that is being sent to finish, and is sent
+  again after it if that report got an answer after the withdrawal, so a text cannot reach the
+  review after its consent was taken back.
   A withdrawal survives a restart, a switched-off plugin (F3 holds back submitting posts, not
   taking consent back) and a failing row (F6). A text a pending report still holds is deleted
   with the withdrawal.
@@ -249,7 +265,7 @@ The pilot's false-block rate is measured from these reports.
 |---|---|---|
 | `F1` | fail-closed by default | 2026-09-30 |
 | `F2` | a time-out of at least 20 minutes | 2026-09-30 |
-| `F3` | switched off: 404, and nothing happens | 2026-09-30 |
+| `F3` | switched off: 404, and nothing happens, a withdrawal of consent (R6) excepted | 2026-09-30, extended 2026-12-20 |
 | `F4` | 401 without a usable secret | 2026-09-30 |
 | `F5a` | retry 429, 5xx, 408, network failures and a 2xx that accepts nothing; only `202` accepts | 2026-09-30, reworded 2026-10-28 |
 | `F5b` | any other 4xx is a configuration error | 2026-09-30, reworded 2026-10-28 |

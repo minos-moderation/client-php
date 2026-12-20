@@ -332,7 +332,7 @@ final class Intake
     /**
      * Handles one wrong-verdict report (`POST /api/v1/b2b/zgloszenia`): the labels the
      * client was given and the ones it says are correct, with the comment's text only behind
-     * `zgoda: true`. Counted, and relayed (to the mock's stand-in for the walidator) when it
+     * `zgoda: true`. Counted, and relayed (to the mock's stand-in for the review) when it
      * carries a consented text. Nothing is queued.
      *
      * @param string|null $key   The `X-Gateway-Key` header, or null.

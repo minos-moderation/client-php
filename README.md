@@ -149,7 +149,7 @@ curl -s http://127.0.0.1:8100/api/v1/b2b/ocena \
 `POST /api/v1/b2b/zgloszenia/wycofanie` (a consent withdrawn) answer as the contract's copy
 describes them, with its refusals. A report without a text answers `przekazanie: bez_tresci`;
 one with `zgoda: true` and a text answers as `MINOS_MOCK_RELAY` says: `przekazane` (the
-default; the text is kept in `relayed.json` of the data directory, as the walidator would
+default; the text is kept in `relayed.json` of the data directory, as the review would
 keep it), `wylaczone` or `odrzucone`. A withdrawal by `id` or by `wszystkie` deletes those
 texts and answers `200` whether or not any was there. `X-Minos-Mock-Error` takes each route's
 codes from the contract: `przekazanie_nieudane` (a `502`, nothing counted or kept),
@@ -223,7 +223,7 @@ Settings (environment):
 | `MINOS_MOCK_KEY` | `wgb2b_atrapa_minos_0000000000000000` |
 | `MINOS_MOCK_KEY_CLASS` | `b2b_paid`. With `b2b_free` (or any other value) the synchronous route, once opened (`MINOS_MOCK_SYNC=1`), answers `403 tylko_klucze_platne`; closed, it answers `404 nie_znaleziono` whatever the class. Batches are accepted either way. |
 | `MINOS_MOCK_SYNC` | `0`: the synchronous route is closed, as in production, and answers `404 nie_znaleziono` to the key. `1` opens it. |
-| `MINOS_MOCK_RELAY` | `przekazane`. What the stand-in for the walidator does with a report's consented text: `przekazane`, `wylaczone` or `odrzucone`; another value means the default. |
+| `MINOS_MOCK_RELAY` | `przekazane`. What the stand-in for the review does with a report's consented text: `przekazane`, `wylaczone` or `odrzucone`; another value means the default. |
 | `MINOS_MOCK_PROFILES` | `forum_adult,forum_teen` (the first is the default) |
 | `MINOS_MOCK_MAX_ITEMS` / `MINOS_MOCK_MAX_CHARS` / `MINOS_MOCK_QUEUE_MAX` | `20` / `3000` / `350`, the gateway's |
 | `MINOS_MOCK_TTL_S` | `900` |

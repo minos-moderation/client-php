@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Minos\Mock;
 
 /**
- * What the mock's stand-in for the walidator holds: the texts of reports sent with consent,
+ * What the mock's stand-in for the review holds: the texts of reports sent with consent,
  * by report id, in one JSON file read and written under an exclusive lock.
  *
- * The real gateway keeps none of this (the walidator it relays to does, and deletes it on a
+ * The real gateway keeps none of this (the review it relays to does, and deletes it on a
  * withdrawal); the mock keeps the texts as plain JSON on the developer's disk so that a
  * test can see a withdrawal take effect, which is why real comments must never be sent to it.
  */

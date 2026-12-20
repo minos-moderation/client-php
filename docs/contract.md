@@ -15,10 +15,13 @@ enumeration values stay exactly as below, whatever the naming of the code.
 This copy follows the gateway's documentation as of **2026-10-28**, plus the three
 [key-store `503`s](#the-key-stores-503s) the gateway has answered since 2026-11-09, and the
 two routes a client reports a wrong verdict with, [`POST /api/v1/b2b/zgloszenia`](#post-apiv1b2bzgloszenia)
-and [`POST /api/v1/b2b/zgloszenia/wycofanie`](#post-apiv1b2bzgloszeniawycofanie), in production
-since 2026-12-07. Their answers and codes are checked against the gateway's own export of its
+and [`POST /api/v1/b2b/zgloszenia/wycofanie`](#post-apiv1b2bzgloszeniawycofanie), which the
+gateway opened on 2026-12-07 (the date is the gateway's, as client-php#17 records it). Their answers and codes are checked against the gateway's own export of its
 public API, vendored as `vectors/public-api.v1.json` byte for byte (schema `public-api/v1`,
-digest `6d2b6cb72bb8ca1b15122a60bf1ad8eddd4b46584d7a2d4f5c9f8c8fc9a048dc`); the requests are
+digest `6d2b6cb72bb8ca1b15122a60bf1ad8eddd4b46584d7a2d4f5c9f8c8fc9a048dc`). The export's
+closed list of error codes does not yet name the key store's three `503`s, which the gateway's
+documentation does: a difference of the gateway's own, so a client never rejects an answer
+for a `kod` it does not know, and tells a `503` by its status. The requests are
 as the gateway's documentation words them, because the export carries the answers and no
 request schema.
 
@@ -617,7 +620,9 @@ same `200`. A withdrawal is idempotent, so sending it again is safe.
 | 503 | `wycofanie_niedostepne` | the relay is not configured on this gateway: nothing was sent, **the consent still stands**, try again later |
 | 502 | `wycofanie_nieudane` | the review did not confirm: **the consent still stands**, send it again |
 
-A refused withdrawal reaches nothing. **A withdrawal must not be dropped**: retry `429`, `502`
+The checks run in this order: the shape, the relay's configuration, the key's withdrawal pool,
+the relay, the count. So a `wycofanie_niedostepne` spends none of the key's pool, and a
+refused withdrawal reaches nothing. **A withdrawal must not be dropped**: retry `429`, `502`
 and `503` (after `ponow_za_s` when the answer gives one) until a `200`, which is final.
 
 **A key that is revoked or expired can withdraw nothing**, and the texts it relayed stay with

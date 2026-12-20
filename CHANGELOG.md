@@ -5,8 +5,8 @@ the end of this file.
 
 ## 0.3.0
 
-The contract's copy brought up to the gateway's documentation of its report routes (in
-production since 2026-12-07) and of its key-store `503`s (since 2026-11-09), with the mock
+The contract's copy brought up to the gateway's documentation of its report routes (opened
+by the gateway on 2026-12-07) and of its key-store `503`s (since 2026-11-09), with the mock
 and the shared plugin rules that follow. `src/` is that of 0.2.1: **no public method
 changes**, so a plugin needs no code change to read a verdict. It is a minor version under
 the version policy (a contract copy brought up to the gateway), so a plugin on `^0.2` does
@@ -45,6 +45,8 @@ rules (F11, R1 to R7) there.
   The tests hold the contract's codes, statuses and `przekazanie` values to it, and the
   library's category labels to its `B2bCategory`. It carries the answers and codes of the
   report routes, not their request schema.
+  Its closed list of error codes does not yet name the key store's three `503`s, which the
+  gateway's documentation does (a difference of the gateway's own; the file stays as it is).
 
 ### The package
 
