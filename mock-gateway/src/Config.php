@@ -65,6 +65,21 @@ final class Config
      */
     public $syncOpen;
 
+    /**
+     * @var string What the stand-in for the walidator does with a consented report text:
+     *     {@see RELAY_TAKEN} (the default), {@see RELAY_OFF} or {@see RELAY_REFUSED}.
+     */
+    public $relay;
+
+    /** The relay takes the text: `przekazanie: przekazane`. */
+    public const RELAY_TAKEN = 'przekazane';
+
+    /** The relay is off on this gateway: `przekazanie: wylaczone`, the text dropped. */
+    public const RELAY_OFF = 'wylaczone';
+
+    /** The relay refuses the text for good: `przekazanie: odrzucone`, counted all the same. */
+    public const RELAY_REFUSED = 'odrzucone';
+
     /** The longest pause between two delivery attempts (the real gateway's 2 min). */
     public const MAX_BACKOFF_S = 120;
 
@@ -125,6 +140,9 @@ final class Config
         $cfg->dataDir = $get('MINOS_MOCK_DATA_DIR',
             rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'minos-mock');
         $cfg->syncOpen = $get('MINOS_MOCK_SYNC', '0') === '1';
+        $relay = $get('MINOS_MOCK_RELAY', self::RELAY_TAKEN);
+        $cfg->relay = in_array($relay, [self::RELAY_TAKEN, self::RELAY_OFF, self::RELAY_REFUSED], true)
+            ? $relay : self::RELAY_TAKEN;
         return $cfg;
     }
 
@@ -150,6 +168,16 @@ final class Config
     public function allowsProfile(string $profile): bool
     {
         return in_array($profile, self::B2B_PROFILES, true) && in_array($profile, $this->profiles, true);
+    }
+
+    /**
+     * The file of the texts the relay took.
+     *
+     * @return string Its path.
+     */
+    public function relayedPath(): string
+    {
+        return $this->dataDir . DIRECTORY_SEPARATOR . 'relayed.json';
     }
 
     /**

@@ -82,6 +82,17 @@ final class Intake
         'limit_globalny_b2b'       => [429, 'Usługa jest chwilowo przeciążona. Spróbuj ponownie później.', 300, null],
         'kolejka_niedostepna'      => [503, 'Kolejka ocen jest chwilowo niedostępna. Spróbuj później.', null, null],
         'silnik_przeciazony'       => [503, 'Silnik oceny jest chwilowo zajęty. Spróbuj ponownie za chwilę.', 30, null],
+        'bledna_wersja'            => [400, 'Pole `wersja` to 16 znaków szesnastkowych albo null.', null, null],
+        'bledna_etykieta'          => [400, 'Etykieta to obiekt {kwalifikacja, kategoria?} ze znanych wartości.', null, null],
+        'brak_roznicy'             => [400, 'Etykiety `zwrocona` i `poprawna` są takie same — to nie jest błędny werdykt.', null, null],
+        'brak_zgody'               => [400, 'Treść przekazujemy do weryfikacji wyłącznie za wyraźną zgodą (`zgoda: true`). Bez zgody wyślij zgłoszenie bez pola `tekst`.', null, null],
+        'tekst_bez_zmiany_kwalifikacji' => [400, 'Treść dołączamy tylko wtedy, gdy zmienia się kwalifikacja.', null, null],
+        'limit_zgloszen_klucza'    => [429, 'Za dużo zgłoszeń z tego klucza. Spróbuj ponownie później.', 30, null],
+        'limit_wycofan_klucza'     => [429, 'Za dużo wycofań z tego klucza. Zgoda nadal obowiązuje — wyślij wycofanie ponownie później.', 30, null],
+        'licznik_niedostepny'      => [503, 'Liczniki są chwilowo niedostępne. Nic nie zliczono.', 60, null],
+        'wycofanie_niedostepne'    => [503, 'Wycofanie nie jest skonfigurowane na tej bramce. Zgoda nadal obowiązuje — spróbuj później.', null, null],
+        'przekazanie_nieudane'     => [502, 'Przekazanie nie powiodło się. Zgłoszenia nie zliczono — wyślij je ponownie.', null, null],
+        'wycofanie_nieudane'       => [502, 'Wycofanie nie zostało potwierdzone. Zgoda nadal obowiązuje — wyślij wycofanie ponownie.', null, null],
         'klucz_odtwarzany'         => [503, 'Rekord tego klucza jest odtwarzany. Spróbuj ponownie za kilka minut.', 300, null],
         'magazyn_kluczy_nieuzgodniony' => [503, 'Magazyn kluczy nie został jeszcze uzgodniony. Spróbuj ponownie za kilka minut.', 300, null],
         'magazyn_niedostepny'      => [503, 'Magazyn kluczy jest chwilowo niedostępny. Spróbuj ponownie za chwilę.', 30, null],
@@ -106,6 +117,28 @@ final class Intake
      * They are transient: the key is not dead and stays configured.
      */
     public const KEY_STORE_CODES = ['klucz_odtwarzany', 'magazyn_kluczy_nieuzgodniony', 'magazyn_niedostepny'];
+
+    /** Codes only the report and withdrawal routes send; the assessment routes never do. */
+    private const REPORT_ONLY = [
+        'bledna_wersja', 'bledna_etykieta', 'brak_roznicy', 'brak_zgody',
+        'tekst_bez_zmiany_kwalifikacji', 'limit_zgloszen_klucza', 'limit_wycofan_klucza',
+        'licznik_niedostepny', 'wycofanie_niedostepne', 'przekazanie_nieudane', 'wycofanie_nieudane',
+    ];
+
+    /** The refusals of `POST /api/v1/b2b/zgloszenia` the header may ask for ({@see reportCodes}). */
+    private const REPORT_CODES = [
+        'brak_klucza', 'nie_ta_powierzchnia', 'nie_znaleziono', 'bledne_wejscie', 'bledny_identyfikator',
+        'bledna_wersja', 'bledna_etykieta', 'brak_roznicy', 'profil_niedozwolony', 'brak_zgody',
+        'brak_tekstu', 'limit_dlugosci', 'tekst_bez_zmiany_kwalifikacji', 'za_duze_zadanie',
+        'limit_zgloszen_klucza', 'licznik_niedostepny', 'przekazanie_nieudane',
+    ];
+
+    /** The refusals of `POST /api/v1/b2b/zgloszenia/wycofanie` the header may ask for ({@see withdrawalCodes}). */
+    private const WITHDRAWAL_CODES = [
+        'brak_klucza', 'nie_ta_powierzchnia', 'nie_znaleziono', 'bledne_wejscie', 'bledny_identyfikator',
+        'za_duze_zadanie', 'limit_wycofan_klucza', 'licznik_niedostepny', 'wycofanie_niedostepne',
+        'wycofanie_nieudane',
+    ];
 
     /** Codes only the batch route sends ({@see batchCodes}). */
     private const BATCH_ONLY = [
@@ -140,7 +173,28 @@ final class Intake
      */
     public static function batchCodes(): array
     {
-        return array_values(array_diff(array_keys(self::ERRORS), self::SYNC_ONLY));
+        return array_values(array_diff(array_keys(self::ERRORS), self::SYNC_ONLY, self::REPORT_ONLY));
+    }
+
+    /**
+     * The codes {@see FORCE_HEADER} accepts on the report route: the refusals its contract
+     * table lists and the key store's three, and no other.
+     *
+     * @return array<int,string> The codes.
+     */
+    public static function reportCodes(): array
+    {
+        return array_values(array_unique(array_merge(self::REPORT_CODES, self::KEY_STORE_CODES)));
+    }
+
+    /**
+     * The codes {@see FORCE_HEADER} accepts on the withdrawal route.
+     *
+     * @return array<int,string> The codes.
+     */
+    public static function withdrawalCodes(): array
+    {
+        return array_values(array_unique(array_merge(self::WITHDRAWAL_CODES, self::KEY_STORE_CODES)));
     }
 
     /**
@@ -151,7 +205,7 @@ final class Intake
      */
     public static function syncCodes(): array
     {
-        return array_values(array_diff(array_keys(self::ERRORS), self::BATCH_ONLY));
+        return array_values(array_diff(array_keys(self::ERRORS), self::BATCH_ONLY, self::REPORT_ONLY));
     }
 
     /**
@@ -273,6 +327,160 @@ final class Intake
             return $context['blad'];
         }
         return ['status' => 200, 'body' => Verdicts::verdict($text['text'], $context['context'] !== null)];
+    }
+
+    /**
+     * Handles one wrong-verdict report (`POST /api/v1/b2b/zgloszenia`): the labels the
+     * client was given and the ones it says are correct, with the comment's text only behind
+     * `zgoda: true`. Counted, and relayed (to the mock's stand-in for the walidator) when it
+     * carries a consented text. Nothing is queued.
+     *
+     * @param string|null $key   The `X-Gateway-Key` header, or null.
+     * @param string|null $force The {@see FORCE_HEADER} header, or null.
+     * @param string      $body  The raw body.
+     * @return array{status:int,body:array,raw?:string,headers?:array<string,string>} `200`
+     *     `{zliczone, przekazanie}`, or `{blad}`.
+     */
+    public function handleReport(?string $key, ?string $force, string $body): array
+    {
+        if (!$this->knowsKey($key)) {
+            return self::refuse('brak_klucza');
+        }
+        if ($force !== null && $force !== '') {
+            return $this->forcedIn($force, self::reportCodes());
+        }
+        if (strlen($body) > self::bodyCeiling($this->cfg, 1)) {
+            return self::refuse('za_duze_zadanie');
+        }
+        $decoded = json_decode($body);
+        if (!$decoded instanceof \stdClass) {
+            return self::answer(400, 'bledne_wejscie', 'Nie rozumiem tego żądania.');
+        }
+        $fields = get_object_vars($decoded);
+
+        $id = $fields['id'] ?? null;
+        if (!is_string($id) || !preg_match(self::ITEM_ID, $id)) {
+            return self::refuse('bledny_identyfikator');
+        }
+        $version = array_key_exists('wersja', $fields) ? $fields['wersja'] : false;
+        if (!array_key_exists('wersja', $fields)
+            || ($version !== null && (!is_string($version) || !preg_match('/^[0-9a-f]{16}\z/', $version)))) {
+            return self::refuse('bledna_wersja');
+        }
+        $returned = self::label($fields['zwrocona'] ?? null);
+        $correct = self::label($fields['poprawna'] ?? null);
+        if ($returned === null || $correct === null) {
+            return self::refuse('bledna_etykieta');
+        }
+        if ($returned === $correct) {
+            return self::refuse('brak_roznicy');
+        }
+        $profile = $this->profile($fields, null);
+        if (isset($profile['blad'])) {
+            return $profile['blad'];
+        }
+        if (array_key_exists('zgoda', $fields) && !is_bool($fields['zgoda'])) {
+            return self::answer(400, 'bledne_wejscie', 'Pole `zgoda` musi być wartością logiczną.');
+        }
+        if (array_key_exists('tekst', $fields) && !is_string($fields['tekst'])) {
+            return self::answer(400, 'bledne_wejscie', 'Pole `tekst` musi być napisem.');
+        }
+        $text = null;
+        if (array_key_exists('tekst', $fields)) {
+            if (($fields['zgoda'] ?? false) !== true) {
+                return self::refuse('brak_zgody');
+            }
+            $text = $this->text($fields, null);
+            if (isset($text['blad'])) {
+                return $text['blad'];
+            }
+            if ($returned[0] === $correct[0]) {
+                return self::refuse('tekst_bez_zmiany_kwalifikacji');
+            }
+            $text = $text['text'];
+        }
+
+        $relay = 'bez_tresci';
+        if ($text !== null) {
+            $relay = $this->cfg->relay;
+            if ($relay === Config::RELAY_TAKEN) {
+                (new Relayed($this->cfg->relayedPath()))->put($id, $text);
+            }
+        }
+        return ['status' => 200, 'body' => ['zliczone' => true, 'przekazanie' => $relay]];
+    }
+
+    /**
+     * Handles one withdrawal of consent (`POST /api/v1/b2b/zgloszenia/wycofanie`): one
+     * report's text by its `id`, or every text of the key with `wszystkie: true`. The answer
+     * is `200` whether or not anything was held.
+     *
+     * @param string|null $key   The `X-Gateway-Key` header, or null.
+     * @param string|null $force The {@see FORCE_HEADER} header, or null.
+     * @param string      $body  The raw body.
+     * @return array{status:int,body:array,raw?:string,headers?:array<string,string>} `200`
+     *     `{wycofano: true}`, or `{blad}`.
+     */
+    public function handleWithdrawal(?string $key, ?string $force, string $body): array
+    {
+        if (!$this->knowsKey($key)) {
+            return self::refuse('brak_klucza');
+        }
+        if ($force !== null && $force !== '') {
+            return $this->forcedIn($force, self::withdrawalCodes());
+        }
+        if (strlen($body) > self::bodyCeiling($this->cfg, 1)) {
+            return self::refuse('za_duze_zadanie');
+        }
+        $decoded = json_decode($body);
+        if (!$decoded instanceof \stdClass) {
+            return self::answer(400, 'bledne_wejscie', 'Nie rozumiem tego żądania.');
+        }
+        $fields = get_object_vars($decoded);
+        // Exactly one of the two, present as a key (`null` included), and nothing else.
+        $names = array_keys($fields);
+        sort($names);
+        if ($names !== ['id'] && $names !== ['wszystkie']) {
+            return self::answer(400, 'bledne_wejscie', 'Podaj dokładnie jedno z pól: `id` albo `wszystkie`.');
+        }
+        $relayed = new Relayed($this->cfg->relayedPath());
+        if ($names === ['wszystkie']) {
+            if ($fields['wszystkie'] !== true) {
+                return self::answer(400, 'bledne_wejscie', 'Pole `wszystkie` może mieć tylko wartość true.');
+            }
+            $relayed->withdraw(null);
+        } else {
+            if (!is_string($fields['id']) || !preg_match(self::ITEM_ID, $fields['id'])) {
+                return self::refuse('bledny_identyfikator');
+            }
+            $relayed->withdraw($fields['id']);
+        }
+        return ['status' => 200, 'body' => ['wycofano' => true]];
+    }
+
+    /**
+     * A report's label, `{kwalifikacja, kategoria?}`, as a comparable pair.
+     *
+     * @param mixed $raw The decoded field.
+     * @return array{0:string,1:?string}|null The pair (`kategoria` absent is null), or null for
+     *     anything that is not an object of known values, or has another key.
+     */
+    private static function label($raw): ?array
+    {
+        if (!$raw instanceof \stdClass) {
+            return null;
+        }
+        $fields = get_object_vars($raw);
+        if (array_diff(array_keys($fields), ['kwalifikacja', 'kategoria']) !== []) {
+            return null;
+        }
+        $qualification = $fields['kwalifikacja'] ?? null;
+        $category = $fields['kategoria'] ?? null;
+        if (!in_array($qualification, \Minos\Client\WebhookPayload::QUALIFICATIONS, true)
+            || ($category !== null && !in_array($category, \Minos\Client\WebhookPayload::CATEGORIES, true))) {
+            return null;
+        }
+        return [$qualification, $category];
     }
 
     /**
@@ -449,6 +657,19 @@ final class Intake
      */
     private function forced(string $code, bool $inBatch): array
     {
+        return $this->forcedIn($code, $inBatch ? self::batchCodes() : self::syncCodes(), $inBatch);
+    }
+
+    /**
+     * The refusal {@see FORCE_HEADER} asks for on a route whose codes are given.
+     *
+     * @param string             $code    The header's code.
+     * @param array<int,string>  $codes   The codes the route may send.
+     * @param bool               $inBatch Whether the refusal names an `element` position.
+     * @return array{status:int,body:array,raw?:string}
+     */
+    private function forcedIn(string $code, array $codes, bool $inBatch = false): array
+    {
         if ($code === '503-bez-kodu') {
             return ['status' => 503, 'body' => ['blad' => ['komunikat' => 'Usługa jest chwilowo niedostępna.']]];
         }
@@ -456,7 +677,7 @@ final class Intake
             return ['status' => 503, 'body' => [],
                 'raw' => "<html><body><h1>503 Service Unavailable</h1></body></html>\n"];
         }
-        if (!in_array($code, $inBatch ? self::batchCodes() : self::syncCodes(), true)) {
+        if (!in_array($code, $codes, true)) {
             return ['status' => 400, 'body' => ['blad' => [
                 'kod'       => 'atrapa_nieznany_kod',
                 'komunikat' => 'Ta trasa nie wysyła kodu z nagłówka ' . self::FORCE_HEADER . '.',

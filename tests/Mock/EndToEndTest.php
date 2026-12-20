@@ -180,6 +180,63 @@ final class EndToEndTest extends MockTestCase
     }
 
     /**
+     * The report and withdrawal routes over HTTP, also without `/v1`: `przekazane`,
+     * `bez_tresci`, `wylaczone` and `odrzucone` by the relay's setting, a `502` that counted
+     * nothing, and a withdrawal by `id` and by `wszystkie` that empties what the relay took.
+     */
+    public function testReportsAndWithdrawalsOverHttp(): void
+    {
+        $headers = ['X-Gateway-Key: ' . Config::DEFAULT_KEY, 'Content-Type: application/json'];
+        $report = ['id' => 'kom-1002', 'wersja' => '3f0c9a41d2b7e8c5',
+            'zwrocona' => ['kwalifikacja' => 'zablokowane', 'kategoria' => 'spam'],
+            'poprawna' => ['kwalifikacja' => 'bezpieczne', 'kategoria' => null]];
+        $consented = $report + ['zgoda' => true, 'tekst' => 'Dzięki za artykuł, przyda się na weekend.'];
+        $file = $this->dir . '/relayed.json';
+
+        $port = $this->serve(__DIR__ . '/../../mock-gateway/public', null, ['MINOS_MOCK_DATA_DIR' => $this->dir]);
+        foreach (['/api/v1/b2b/zgloszenia', '/api/b2b/zgloszenia'] as $path) {
+            [$status, $answer] = $this->post("http://127.0.0.1:{$port}{$path}", $headers, $report);
+            self::assertSame([200, ['zliczone' => true, 'przekazanie' => 'bez_tresci']], [$status, $answer], $path);
+        }
+        [$status, $answer] = $this->post("http://127.0.0.1:{$port}/api/v1/b2b/zgloszenia", $headers, $consented);
+        self::assertSame([200, ['zliczone' => true, 'przekazanie' => 'przekazane']], [$status, $answer]);
+        $this->post("http://127.0.0.1:{$port}/api/v1/b2b/zgloszenia", $headers, array_replace($consented, ['id' => 'kom-1003']));
+        self::assertSame(['kom-1002', 'kom-1003'], array_keys((array)json_decode((string)file_get_contents($file), true)));
+
+        [$status, $answer] = $this->post("http://127.0.0.1:{$port}/api/v1/b2b/zgloszenia",
+            array_merge($headers, ['X-Minos-Mock-Error: przekazanie_nieudane']), $consented);
+        self::assertSame([502, 'przekazanie_nieudane'], [$status, $answer['blad']['kod']]);
+        [$status, $answer] = $this->post("http://127.0.0.1:{$port}/api/v1/b2b/zgloszenia", $headers,
+            array_replace($report, ['poprawna' => $report['zwrocona']]));
+        self::assertSame([400, 'brak_roznicy'], [$status, $answer['blad']['kod']]);
+
+        foreach (['/api/v1/b2b/zgloszenia/wycofanie', '/api/b2b/zgloszenia/wycofanie'] as $path) {
+            [$status, $answer] = $this->post("http://127.0.0.1:{$port}{$path}", $headers, ['id' => 'kom-1002']);
+            self::assertSame([200, ['wycofano' => true]], [$status, $answer], $path);
+            self::assertSame(['kom-1003'], array_keys((array)json_decode((string)file_get_contents($file), true)), $path);
+        }
+        [$status, $answer] = $this->post("http://127.0.0.1:{$port}/api/v1/b2b/zgloszenia/wycofanie", $headers, ['wszystkie' => true]);
+        self::assertSame([200, ['wycofano' => true]], [$status, $answer]);
+        self::assertSame([], (array)json_decode((string)file_get_contents($file), true));
+        [$status, $answer] = $this->post("http://127.0.0.1:{$port}/api/v1/b2b/zgloszenia/wycofanie", $headers, ['id' => 'a', 'wszystkie' => true]);
+        self::assertSame([400, 'bledne_wejscie'], [$status, $answer['blad']['kod']]);
+        [$status, $answer] = $this->post("http://127.0.0.1:{$port}/api/v1/b2b/zgloszenia/wycofanie",
+            array_merge($headers, ['X-Minos-Mock-Error: wycofanie_nieudane']), ['wszystkie' => true]);
+        self::assertSame([502, 'wycofanie_nieudane'], [$status, $answer['blad']['kod']]);
+        [$status, $answer] = $this->post("http://127.0.0.1:{$port}/api/v1/b2b/zgloszenia", [], $report);
+        self::assertSame([401, 'brak_klucza'], [$status, $answer['blad']['kod']]);
+
+        // The relay's settings, each in a mock of its own.
+        foreach (['wylaczone', 'odrzucone'] as $relay) {
+            $other = $this->serve(__DIR__ . '/../../mock-gateway/public', null,
+                ['MINOS_MOCK_DATA_DIR' => $this->dir . '-' . $relay, 'MINOS_MOCK_RELAY' => $relay]);
+            [$status, $answer] = $this->post("http://127.0.0.1:{$other}/api/v1/b2b/zgloszenia", $headers, $consented);
+            self::assertSame([200, ['zliczone' => true, 'przekazanie' => $relay]], [$status, $answer], $relay);
+            self::assertFileDoesNotExist($this->dir . '-' . $relay . '/relayed.json');
+        }
+    }
+
+    /**
      * The mock-only answers a client must survive: a `503` without a `kod`, a `503` that is
      * not JSON, and a delivery that is signed but carries no readable payload.
      */

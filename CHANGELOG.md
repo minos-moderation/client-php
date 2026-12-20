@@ -16,13 +16,36 @@ Collected for 0.3.0 (a contract copy brought up to the gateway is a minor versio
   header never comes are corrected. They are transient: the comment stays pending and the
   key stays configured; only `401` says the key itself is refused (client-php#16).
 
+- The two routes a client reports a wrong verdict with, in production since 2026-12-07:
+  `POST /api/v1/b2b/zgloszenia` (the two labels, the verdict's `wersja`, the `profil`, and
+  the comment's text only with `zgoda: true`; the answer says whether the text was relayed:
+  `przekazane`, `bez_tresci`, `wylaczone`, `odrzucone`) and `POST /api/v1/b2b/zgloszenia/wycofanie`
+  (one report by `id`, or `wszystkie: true`), with every new code
+  (`bledna_wersja`, `bledna_etykieta`, `brak_roznicy`, `brak_zgody`,
+  `tekst_bez_zmiany_kwalifikacji`, `limit_zgloszen_klucza`, `licznik_niedostepny`,
+  `przekazanie_nieudane`, `limit_wycofan_klucza`, `wycofanie_niedostepne`, `wycofanie_nieudane`)
+  (client-php#17).
+
+### The vectors
+
+- `vectors/public-api.v1.json`: the gateway's export of its public API (`public-api/v1`), byte
+  for byte. The tests hold the contract's codes, statuses and `przekazanie` values to it, and
+  the library's category labels to its `B2bCategory`.
+
 ### The package
 
+- `docs/plugin-behaviour.md` adds **R1** to **R7**, the rules for reporting a moderator's
+  decision against a verdict and for withdrawing consent: what is reported and when, what is
+  sent, the consent setting (off by default), what each answer means, one report per
+  decision, a withdrawal that is never dropped, and withdrawing everything before the key
+  goes.
 - `docs/plugin-behaviour.md` adds **F11**: a `503` never invalidates the key; the
   administrator sees the `kod` and that the plugin is waiting, never "the key is invalid".
 
 ### The mock gateway
 
+- Both report routes, with every refusal, `MINOS_MOCK_RELAY` for the relay's answer and
+  `relayed.json` for the texts a withdrawal deletes; `X-Minos-Mock-Error` takes their codes.
 - `X-Minos-Mock-Error` takes the three key-store codes on both routes, answered before the
   synchronous route's switch, with `Retry-After`.
 
