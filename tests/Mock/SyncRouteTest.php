@@ -242,6 +242,10 @@ final class SyncRouteTest extends MockTestCase
         }
     }
 
+    /**
+     * The route's own codes are forced after the key, the switch and the class. The key
+     * store's three `503`s are the exception: they come before both (IntakeTest).
+     */
     public function testAnyRefusalOfTheRouteCanBeForcedAfterTheKeyAndClassAndNoOther(): void
     {
         $cfg = $this->config();

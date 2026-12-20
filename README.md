@@ -185,12 +185,11 @@ are codes of the contract, so the header asks for them like any other, on both r
 mock answers them before its synchronous route's switch, as the gateway does before routing,
 with `ponow_za_s` in the body and the same number in a `Retry-After` header (no other
 refusal has one). They are transient: test that the key stays configured and the comment
-stays pending. The header is read after
-the key, so a
-missing or unknown key still gets `401 brak_klucza`; on the synchronous route it is read
-after the route's switch and the key's class, as the gateway checks them first: a closed
-route answers `404 nie_znaleziono` and a free key `403 tylko_klucze_platne`, whatever the
-header asks for.
+stays pending. The header is read after the key, so a missing or
+unknown key still gets `401 brak_klucza`. On the synchronous route it is read after the
+route's switch and the key's class, as the gateway checks them first: a closed route
+answers `404 nie_znaleziono` and a free key `403 tylko_klucze_platne`, whatever the header
+asks for, except for the key store's three `503`s, which come before both.
 
 On the batch route, a refusal before the webhook's check comes from the key
 (`401 brak_klucza`), the body's size (`413 za_duze_zadanie`) or a body that is not a JSON

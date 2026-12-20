@@ -296,8 +296,8 @@ final class IntakeTest extends MockTestCase
     {
         $waits = ['klucz_odtwarzany' => 300, 'magazyn_kluczy_nieuzgodniony' => 300, 'magazyn_niedostepny' => 30];
         self::assertSame(array_keys($waits), Intake::KEY_STORE_CODES);
-        foreach ([true, false] as $syncOpen) {
-            $cfg = $this->config(['MINOS_MOCK_SYNC' => $syncOpen ? '1' : '0']);
+        foreach ([[true, 'b2b_paid'], [false, 'b2b_paid'], [true, 'b2b_free'], [false, 'b2b_free']] as [$syncOpen, $class]) {
+            $cfg = $this->config(['MINOS_MOCK_SYNC' => $syncOpen ? '1' : '0', 'MINOS_MOCK_KEY_CLASS' => $class]);
             $intake = new Intake($cfg);
             foreach ($waits as $code => $wait) {
                 foreach ([$intake->handle($cfg->key, $code, '{}', self::NOW),

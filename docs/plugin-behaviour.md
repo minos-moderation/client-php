@@ -71,7 +71,7 @@ rule is stated, and the [index](#index) names them all.
   maintenance mode, a closed forum, a read-only mode, a load limit) is a lost verdict unless
   it is a non-`2xx`, which the gateway retries: either the receiver runs in that state, or
   the platform's answer there is a non-`2xx`.
-- **F11** A `503` never invalidates the key. Only `401` means the key is dead. The gateway's
+- **F11** A `503` never invalidates the key. Only `401` says the key itself is refused (F5b). The gateway's
   three key-store `503`s (`klucz_odtwarzany`, `magazyn_kluczy_nieuzgodniony`,
   `magazyn_niedostepny`) are transient: the comment stays pending, the plugin waits
   `ponow_za_s` (the `Retry-After` header carries the same number) and sends again with the

@@ -65,7 +65,7 @@ A B2B key is refused on the gateway's other routes with `403 nie_ta_powierzchnia
 
 ### The key store's `503`s
 
-Only a `401` means the key is dead. Since 2026-11-09 the gateway answers three situations
+Only a `401` says the key itself is refused. Since 2026-11-09 the gateway answers three situations
 of its key store with a `503`, never with `401 brak_klucza`. They are answered **before
 routing**, so both B2B routes send them, whatever the route's own switch says, and each
 carries the wait twice: `ponow_za_s` in the body **and** a `Retry-After` header with the same
@@ -73,14 +73,15 @@ number of seconds.
 
 | HTTP | `kod` | When | Wait |
 |---|---|---|---|
-| 503 | `klucz_odtwarzany` | the key's record was evicted from the gateway's store; the portal's reconciliation puts it back | 300 s |
-| 503 | `magazyn_kluczy_nieuzgodniony` | the store was emptied (a restart) and the portal has not reconciled it yet | 300 s |
-| 503 | `magazyn_niedostepny` | the key store's Redis failed | 30 s |
+| 503 | `klucz_odtwarzany` | the key's record is being restored in the gateway's key store | 300 s |
+| 503 | `magazyn_kluczy_nieuzgodniony` | the key store is not reconciled yet | 300 s |
+| 503 | `magazyn_niedostepny` | the key store is unavailable | 30 s |
 
-They are transient. Wait the given time and send again with the **same** key; never mark
-the key revoked, never ask the operator for a new one and never tell the forum's
-administrator that the key is invalid. The comment has no verdict yet and the key stays
-configured. The waits are the gateway's defaults: read `ponow_za_s` (or `Retry-After`),
+They are transient. A client that retries waits the given time and sends again with the
+**same** key; the route's own rule (and a plugin's time-out, F5c) still decides whether the
+failure mode applies now. Never mark the key revoked, never ask the operator for a new one
+and never tell the forum's administrator that the key is invalid. The comment has no verdict
+yet and the key stays configured. The waits are the gateway's defaults: read `ponow_za_s` (or `Retry-After`),
 never these numbers.
 
 ## `POST /api/v1/b2b/oceny`
@@ -144,7 +145,7 @@ Every refusal has the shape `{"blad": {"kod", "komunikat", "ponow_za_s"?, "eleme
 | 429 | `kolejka_pelna` | the gateway's queue is full: it holds 350 comments (`ponow_za_s`) |
 | 429 | `limit_minutowy_klucza` / `limit_dobowy_klucza` / `limit_w_locie_klucza` / `limit_globalny_b2b` | the key's limits, or the shared B2B ceiling (`ponow_za_s`) |
 | 503 | `kolejka_niedostepna` | the queue cannot work right now |
-| 503 | `klucz_odtwarzany` / `magazyn_kluczy_nieuzgodniony` / `magazyn_niedostepny` | the key store, which the gateway answers before the checks below: transient, never a dead key (`ponow_za_s` and `Retry-After`, see [the key store's `503`s](#the-key-stores-503s)) |
+| 503 | `klucz_odtwarzany` / `magazyn_kluczy_nieuzgodniony` / `magazyn_niedostepny` | the key store, which the gateway answers before every other check: transient, never a dead key (`ponow_za_s` and `Retry-After`, see [the key store's `503`s](#the-key-stores-503s)) |
 | 404 | `nie_znaleziono` | B2B is off on this gateway |
 
 A key the key store cannot read gets one of the key store's `503`s, not `401`, before
@@ -451,7 +452,7 @@ The same shape, `{"blad": {"kod", "komunikat", "ponow_za_s"?}}`, with no `elemen
 | 429 | `limit_minutowy_klucza` / `limit_dobowy_klucza` / `limit_w_locie_klucza` / `limit_globalny_b2b` | the key's limits, or the shared B2B ceiling (`ponow_za_s`) |
 | 503 | `silnik_przeciazony` | the engine cannot take the comment right now, and nothing was assessed (`ponow_za_s`, in the body only) |
 | 503 | `klucz_odtwarzany` / `magazyn_kluczy_nieuzgodniony` / `magazyn_niedostepny` | the key store, answered before every check below, a closed route's `404` included: transient, never a dead key (`ponow_za_s` and `Retry-After`, see [the key store's `503`s](#the-key-stores-503s)) |
-| 404 | `nie_znaleziono` | the route is closed (see [Status](#status)), or B2B is off on this gateway: any key gets it, whatever its class and the body, and nothing is assessed |
+| 404 | `nie_znaleziono` | the route is closed (see [Status](#status)), or B2B is off on this gateway: any key the key store can read gets it, whatever its class and the body, and nothing is assessed |
 
 A key the key store cannot read gets one of its `503`s before any other check. A missing key,
 or one the store reads and does not know, gets `401 brak_klucza`. Then the checks run in

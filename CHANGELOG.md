@@ -14,7 +14,7 @@ Collected for 0.3.0 (a contract copy brought up to the gateway is a minor versio
   `magazyn_niedostepny` (30 s). Each carries `ponow_za_s` in the body and the same number in a
   `Retry-After` header, the only refusals that have one; the sentences that said the
   header never comes are corrected. They are transient: the comment stays pending and the
-  key stays configured; only `401` means a dead key (client-php#16).
+  key stays configured; only `401` says the key itself is refused (client-php#16).
 
 ### The package
 
