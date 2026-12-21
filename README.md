@@ -10,8 +10,8 @@ to develop against.
 | `src/` | `Minos\Client`: `Signature` (verify a delivery) and `WebhookPayload` (read one). PHP 7.4+, no dependencies beyond `ext-json`, meant to be bundled into plugins. |
 | `docs/contract.md` | The contract, from the client's side: the request, the errors, the webhook, the signature and a plugin's receiving checklist |
 | `docs/plugin-behaviour.md` | The rules every Minos plugin shares beyond the contract (failure modes, what is sent, applying a verdict, packaging), each with a stable identifier for the plugins' compliance tables. A change to one rule is a decision for every plugin. |
-| `vectors/` | The gateway's test vectors (the webhook signature) |
-| `mock-gateway/` | A local stand-in for the gateway's B2B routes (batch and synchronous) and its delivery worker |
+| `vectors/` | The gateway's own artefacts, byte for byte: the webhook signature vector and its export of the public API (`public-api.v1.json`) |
+| `mock-gateway/` | A local stand-in for the gateway's B2B routes (batch, synchronous, wrong-verdict reports and their withdrawal) and its delivery worker |
 | `tests/` | PHPUnit: the library, the mock, the contract document, the Claude Code rules |
 | `CHANGELOG.md` | What each release contains, its known differences from the gateway, and the version policy (0.x; see "Versioning") |
 
@@ -145,7 +145,18 @@ curl -s http://127.0.0.1:8100/api/v1/b2b/ocena \
   -d '{"tekst":"spadaj [minos:blokuj] [minos:kategoria=nekanie]"}'
 ```
 
-The paths also answer without `/v1` (`/api/b2b/oceny`, `/api/b2b/ocena`), an alias the
+**Reports.** `POST /api/v1/b2b/zgloszenia` (a wrong-verdict report) and
+`POST /api/v1/b2b/zgloszenia/wycofanie` (a consent withdrawn) answer as the contract's copy
+describes them, with its refusals. A report without a text answers `przekazanie: bez_tresci`;
+one with `zgoda: true` and a text answers as `MINOS_MOCK_RELAY` says: `przekazane` (the
+default; the text is kept in `relayed.json` of the data directory, as the review would
+keep it), `wylaczone` or `odrzucone`. A withdrawal by `id` or by `wszystkie` deletes those
+texts and answers `200` whether or not any was there. `X-Minos-Mock-Error` takes each route's
+codes from the contract: `przekazanie_nieudane` (a `502`, nothing counted or kept),
+`limit_zgloszen_klucza`, `licznik_niedostepny` on reports; `wycofanie_nieudane`,
+`wycofanie_niedostepne`, `limit_wycofan_klucza`, `licznik_niedostepny` on withdrawals.
+
+The paths also answer without `/v1` (`/api/b2b/oceny`, `/api/b2b/ocena`, `/api/b2b/zgloszenia`, `/api/b2b/zgloszenia/wycofanie`), an alias the
 gateway documents for its routes; use `/api/v1/…`. Any other path answers
 `404 nie_znaleziono`.
 
@@ -179,12 +190,17 @@ on the synchronous one. A code the route never sends (`kolejka_pelna` on the syn
 route, say) answers `400 atrapa_nieznany_kod`. Two values that are no code exist for the
 mock alone, on both routes, for what a proxy in front of a gateway may answer:
 `503-bez-kodu` (a `503` whose `blad` has no `kod`) and `503-nie-json` (a `503` whose body
-is HTML, not JSON). Tell a `503` by its status, never by its body. The header is read after
-the key, so a
-missing or unknown key still gets `401 brak_klucza`; on the synchronous route it is read
-after the route's switch and the key's class, as the gateway checks them first: a closed
-route answers `404 nie_znaleziono` and a free key `403 tylko_klucze_platne`, whatever the
-header asks for.
+is HTML, not JSON). Tell a `503` by its status, never by its body. The gateway's three
+key-store `503`s (`klucz_odtwarzany`, `magazyn_kluczy_nieuzgodniony`, `magazyn_niedostepny`)
+are codes of the contract, so the header asks for them like any other, on both routes; the
+mock answers them before its synchronous route's switch, as the gateway does before routing,
+with `ponow_za_s` in the body and the same number in a `Retry-After` header (no other
+refusal has one). They are transient: test that the key stays configured and the comment
+stays pending. The header is read after the key, so a missing or
+unknown key still gets `401 brak_klucza`. On the synchronous route it is read after the
+route's switch and the key's class, as the gateway checks them first: a closed route
+answers `404 nie_znaleziono` and a free key `403 tylko_klucze_platne`, whatever the header
+asks for, except for the key store's three `503`s, which come before both.
 
 On the batch route, a refusal before the webhook's check comes from the key
 (`401 brak_klucza`), the body's size (`413 za_duze_zadanie`) or a body that is not a JSON
@@ -207,6 +223,7 @@ Settings (environment):
 | `MINOS_MOCK_KEY` | `wgb2b_atrapa_minos_0000000000000000` |
 | `MINOS_MOCK_KEY_CLASS` | `b2b_paid`. With `b2b_free` (or any other value) the synchronous route, once opened (`MINOS_MOCK_SYNC=1`), answers `403 tylko_klucze_platne`; closed, it answers `404 nie_znaleziono` whatever the class. Batches are accepted either way. |
 | `MINOS_MOCK_SYNC` | `0`: the synchronous route is closed, as in production, and answers `404 nie_znaleziono` to the key. `1` opens it. |
+| `MINOS_MOCK_RELAY` | `przekazane`. What the stand-in for the review does with a report's consented text: `przekazane`, `wylaczone` or `odrzucone`; another value means the default. |
 | `MINOS_MOCK_PROFILES` | `forum_adult,forum_teen` (the first is the default) |
 | `MINOS_MOCK_MAX_ITEMS` / `MINOS_MOCK_MAX_CHARS` / `MINOS_MOCK_QUEUE_MAX` | `20` / `3000` / `350`, the gateway's |
 | `MINOS_MOCK_TTL_S` | `900` |
@@ -231,6 +248,10 @@ Settings (environment):
   the entry's TTL itself; the gateway stops a margin before it.
 - It answers the synchronous route at once, from the markers; the gateway waits for its
   engine there, up to 20 seconds, or 30 with the context question (see the contract).
+- It counts nothing and keeps no report but the consented text the relay took, as plain JSON
+  (`relayed.json`), so that a test can see a withdrawal work; the gateway keeps none of it.
+  It has no report or withdrawal pools: `limit_zgloszen_klucza` and `limit_wycofan_klucza`
+  come only through `X-Minos-Mock-Error`.
 - It never assesses content: no personal data is replaced, and the `dane_osobowe` section
   comes only from its marker.
 - Where the contract places no check (the body's size and the JSON against the webhook,

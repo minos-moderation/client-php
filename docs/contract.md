@@ -12,7 +12,21 @@ enumeration values stay exactly as below, whatever the naming of the code.
 
 ## Status
 
-This copy follows the gateway's documentation as of **2026-10-28**.
+This copy follows the gateway's documentation as of **2026-10-28**, plus the three
+[key-store `503`s](#the-key-stores-503s) the gateway has answered since 2026-11-09, and the
+two routes a client reports a wrong verdict with, [`POST /api/v1/b2b/zgloszenia`](#post-apiv1b2bzgloszenia)
+and [`POST /api/v1/b2b/zgloszenia/wycofanie`](#post-apiv1b2bzgloszeniawycofanie), which the
+gateway opened on 2026-12-07 (the date is the gateway's, as client-php#17 records it). Their answers and codes are checked against the gateway's own export of its
+public API, vendored as `vectors/public-api.v1.json` byte for byte (schema `public-api/v1`,
+its own `sha256` field over `body`, keys sorted, is `6d2b6cb72bb8ca1b15122a60bf1ad8eddd4b46584d7a2d4f5c9f8c8fc9a048dc`). The export's
+closed list of error codes does not yet name the key store's three `503`s, which the gateway's
+documentation does: a difference of the gateway's own, so a client never rejects an answer
+for a `kod` it does not know, and tells a `503` by its status. The requests are
+as the gateway's documentation words them, because the export carries the answers and no
+request schema.
+
+Both report routes are open to a B2B key of either class and are not counted against the
+assessment limits: a report has a pool of its own, and a withdrawal another.
 
 The batch route, [`POST /api/v1/b2b/oceny`](#post-apiv1b2boceny), has been **open in
 production** since 2026-10-25. It is the route the Minos plugins use: the gateway accepts
@@ -54,13 +68,38 @@ store, issued by the operator. The record decides everything; no request header 
   the key's record lists it, and also when it is the key's first profile and the request
   names none;
 - **the key's own limits**: per minute, per day and in flight. Exceeding one is a `429` for
-  that key alone. On top of them sits a global B2B ceiling that all keys share, 600
-  requests an hour at the gateway's defaults: only a request the key's own limits admitted
-  counts towards it, and a refusal by the ceiling spends none of the key's allowance;
+  that key alone. On top of them sits a global B2B ceiling that all keys share, per **clock
+  hour in UTC**: only a request the key's own limits admitted counts towards it, and a
+  refusal by the ceiling (`limit_globalny_b2b`) spends none of the key's allowance, with
+  `ponow_za_s` running to the full hour. The number is not copied here: the gateway
+  publishes it in its facts file (`gateway-facts.v1.json`, `b2b.limits.GATEWAY_B2B_RATE_GLOBAL_HOUR`,
+  with the window in `b2b.global_hour_window`, `clock_hour_utc`), the source of record, and a
+  client reads the wait from `ponow_za_s`, never from a number of its own;
 - **the webhook**: its URL, the hosts a delivery may go to, and its secret. The secret is
   printed once, when the key is issued.
 
 A B2B key is refused on the gateway's other routes with `403 nie_ta_powierzchnia`.
+
+### The key store's `503`s
+
+Only a `401` says the key itself is refused. Since 2026-11-09 the gateway answers three situations
+of its key store with a `503`, never with `401 brak_klucza`. They are answered **before
+routing**, so every B2B route sends them (the report routes included), whatever the route's own switch says, and each
+carries the wait twice: `ponow_za_s` in the body **and** a `Retry-After` header with the same
+number of seconds.
+
+| HTTP | `kod` | When | Wait |
+|---|---|---|---|
+| 503 | `klucz_odtwarzany` | the key's record is being restored in the gateway's key store | 300 s |
+| 503 | `magazyn_kluczy_nieuzgodniony` | the key store is not reconciled yet | 300 s |
+| 503 | `magazyn_niedostepny` | the key store is unavailable | 30 s |
+
+They are transient. A client that retries waits the given time and sends again with the
+**same** key; the route's own rule (and a plugin's time-out, F5c) still decides whether the
+failure mode applies now. Never mark the key revoked, never ask the operator for a new one
+and never tell the forum's administrator that the key is invalid. The comment has no verdict
+yet and the key stays configured. The waits are the gateway's defaults: read `ponow_za_s` (or `Retry-After`),
+never these numbers.
 
 ## `POST /api/v1/b2b/oceny`
 
@@ -102,7 +141,8 @@ item's position (from 0) in `blad.element`, and nothing of the batch is queued.
 ### Errors
 
 Every refusal has the shape `{"blad": {"kod", "komunikat", "ponow_za_s"?, "element"?}}`.
-`ponow_za_s` travels in the body; there is no `Retry-After` header.
+`ponow_za_s` travels in the body. A `Retry-After` header comes only with the three
+[key-store `503`s](#the-key-stores-503s), with the same number; no other refusal has one.
 
 | HTTP | `kod` | When |
 |---|---|---|
@@ -122,10 +162,13 @@ Every refusal has the shape `{"blad": {"kod", "komunikat", "ponow_za_s"?, "eleme
 | 429 | `kolejka_pelna` | the gateway's queue is full: it holds 350 comments (`ponow_za_s`) |
 | 429 | `limit_minutowy_klucza` / `limit_dobowy_klucza` / `limit_w_locie_klucza` / `limit_globalny_b2b` | the key's limits, or the shared B2B ceiling (`ponow_za_s`) |
 | 503 | `kolejka_niedostepna` | the queue cannot work right now |
+| 503 | `klucz_odtwarzany` / `magazyn_kluczy_nieuzgodniony` / `magazyn_niedostepny` | the key store, which the gateway answers before every other check: transient, never a dead key (`ponow_za_s` and `Retry-After`, see [the key store's `503`s](#the-key-stores-503s)) |
 | 404 | `nie_znaleziono` | B2B is off on this gateway |
 
-A missing or unknown key gets `401 brak_klucza` before anything else, and a body over its
-ceiling is refused before it is parsed. The other checks run in this order:
+A key the key store cannot read gets one of the key store's `503`s, not `401`, before
+anything else. A missing key, or one the store reads and does not know, gets
+`401 brak_klucza`, and a body over its ceiling is refused before it is parsed. The other
+checks run in this order:
 1. the webhook;
 2. the queue's readiness;
 3. the batch;
@@ -138,9 +181,12 @@ count **requests**, not items.
 
 **What a plugin does with a refusal:**
 - On `429` and `503`, keep the comment pending and retry after `ponow_za_s`, or after a
-  backoff when that field is missing.
+  backoff when that field is missing. A `503` is never a reason to mark the key invalid: the
+  key store's three are transient (see [above](#the-key-stores-503s)), and the key stays
+  configured.
 - On `4xx` other than `429`, the request is wrong and retrying will not help. Treat it
-  as a configuration error and show it to the forum's administrator.
+  as a configuration error and show it to the forum's administrator. Only `401` says the
+  key itself is refused.
 
 ### The queue and the assessment
 
@@ -405,8 +451,8 @@ its context and its verdict live only as long as the request.
 
 ### Errors
 
-The same shape, `{"blad": {"kod", "komunikat", "ponow_za_s"?}}`, with no `element` and no
-`Retry-After` header.
+The same shape, `{"blad": {"kod", "komunikat", "ponow_za_s"?}}`, with no `element`, and a
+`Retry-After` header only with the three [key-store `503`s](#the-key-stores-503s).
 
 | HTTP | `kod` | When |
 |---|---|---|
@@ -422,10 +468,12 @@ The same shape, `{"blad": {"kod", "komunikat", "ponow_za_s"?}}`, with no `elemen
 | 413 | `za_duze_zadanie` | the body is over its ceiling, before it is parsed: 101,920 bytes, so the longest comment and a full context fit however they are escaped: 3000 × 12 + 1024 + 8 × (500 × 12 + 64) + 16,384 (3000 characters as escaped surrogate pairs, the default of `json_encode`, are 36,012 bytes) |
 | 429 | `limit_minutowy_klucza` / `limit_dobowy_klucza` / `limit_w_locie_klucza` / `limit_globalny_b2b` | the key's limits, or the shared B2B ceiling (`ponow_za_s`) |
 | 503 | `silnik_przeciazony` | the engine cannot take the comment right now, and nothing was assessed (`ponow_za_s`, in the body only) |
-| 404 | `nie_znaleziono` | the route is closed (see [Status](#status)), or B2B is off on this gateway: any key gets it, whatever its class and the body, and nothing is assessed |
+| 503 | `klucz_odtwarzany` / `magazyn_kluczy_nieuzgodniony` / `magazyn_niedostepny` | the key store, answered before every check below, a closed route's `404` included: transient, never a dead key (`ponow_za_s` and `Retry-After`, see [the key store's `503`s](#the-key-stores-503s)) |
+| 404 | `nie_znaleziono` | the route is closed (see [Status](#status)), or B2B is off on this gateway: any key the key store can read gets it, whatever its class and the body, and nothing is assessed |
 
-A missing or unknown key gets `401 brak_klucza` before any other check. Then the checks
-run in this order:
+A key the key store cannot read gets one of its `503`s before any other check. A missing key,
+or one the store reads and does not know, gets `401 brak_klucza`. Then the checks run in
+this order:
 1. the route's switch: closed, the route answers `404 nie_znaleziono`;
 2. the key's surface and class;
 3. the body's size;
@@ -438,6 +486,145 @@ run in this order:
 **What a client does with a refusal:**
 - On `429` and **every** `503`, whatever its `kod`, the comment has no verdict yet: apply
   the fail-open or fail-closed setting now, or retry after `ponow_za_s` (after a backoff
-  when that field is missing). Tell a `503` by its status, never by its code.
+  when that field is missing). Tell a `503` by its status, never by its code. No `503` marks
+  the key invalid: the key store's three (`klucz_odtwarzany`, `magazyn_kluczy_nieuzgodniony`,
+  `magazyn_niedostepny`) are transient, and the key stays configured.
 - On `4xx` other than `429`, the request is wrong and retrying will not help. Treat it
   as a configuration error and show it to the forum's administrator.
+
+## `POST /api/v1/b2b/zgloszenia`
+
+A client says **"this verdict was wrong"**. The gateway counts the report (integers only: per
+key, UTC day, profile, the label it gave and the one the client says is right) and, **only
+with the forum's explicit consent** (`zgoda: true`) and the comment's text, relays the text
+to a human review, then drops it: the gateway keeps none of it. Without consent it receives
+labels and numbers, never the comment.
+
+This is the label path of the forum pilot's false-block measurement: a moderator restoring a
+comment the gateway blocked is a report of `zablokowane` → `bezpieczne`. A client that never
+reports gives that measurement nothing.
+
+```json
+{ "id": "kom-1002", "wersja": "3f0c9a41d2b7e8c5",
+  "zwrocona": { "kwalifikacja": "zablokowane", "kategoria": "spam" },
+  "poprawna": { "kwalifikacja": "bezpieczne", "kategoria": null },
+  "profil": "forum_adult", "zgoda": true, "tekst": "treść komentarza" }
+```
+
+| Field | Required | Description |
+|---|---|---|
+| `id` | yes | The item id of the verdict, as it was sent for assessment (1–64 characters of `A–Z a–z 0–9 . _ : -`). Checked, not kept. |
+| `wersja` | yes | The verdict's `wersja` as the gateway gave it (16 hex characters), or `null` when it carried none. Checked, not kept. |
+| `zwrocona` | yes | The label the gateway gave: `{kwalifikacja, kategoria?}`. `kwalifikacja` is `bezpieczne`, `ocenzurowane` or `zablokowane`; `kategoria` is one of the [category labels](#payload) or `null`/absent. No other key. |
+| `poprawna` | yes | The label the client says is right, the same shape. It must differ from `zwrocona`. |
+| `profil` | no | The profile the verdict was given on ([the key](#the-key)). Without it, the key's first profile; send it whenever the key has more than one, because the rates are per profile. |
+| `zgoda` | no | `true`: the forum's explicit consent to hand `tekst` to human review. A boolean; anything else is `400 bledne_wejscie`. Consent is never implied. |
+| `tekst` | no | The comment as it was assessed, 1–3000 characters after trimming. **Only with `zgoda: true`**, and only when `kwalifikacja` differs between the two labels: a report that changes a category alone goes without the text. |
+
+### Response `200`
+
+```json
+{ "zliczone": true, "przekazanie": "przekazane" }
+```
+
+`zliczone` is always `true`: the report is counted. `przekazanie` says what became of the text:
+
+| `przekazanie` | Meaning | What the client does |
+|---|---|---|
+| `przekazane` | the review took the text | nothing |
+| `bez_tresci` | the report carried no text | nothing |
+| `wylaczone` | the relay is off on this gateway: the text was dropped unsent, the report counted | nothing: it is **not an error** |
+| `odrzucone` | the report is counted, but the review refused the text for good (or the relay is misconfigured): a resend would be refused the same way | tell the forum's operator that the consented text is lost; **do not resend** |
+
+### Errors
+
+The same shape, `{"blad": {"kod", "komunikat", "ponow_za_s"?}}`, with no `element`. A missing
+or unknown key is `401 brak_klucza`; the key store's three [`503`s](#the-key-stores-503s),
+`403 nie_ta_powierzchnia` and `404 nie_znaleziono` (B2B is off) are as on the other B2B routes.
+
+| HTTP | `kod` | When |
+|---|---|---|
+| 400 | `bledne_wejscie` | the body is not a JSON object, `zgoda` is not a boolean, or `tekst` is not a string |
+| 400 | `bledny_identyfikator` | `id` is missing or off its pattern |
+| 400 | `bledna_wersja` | `wersja` is missing, or neither 16 hex characters nor `null` |
+| 400 | `bledna_etykieta` | `zwrocona` or `poprawna` is not an object `{kwalifikacja, kategoria?}` of known labels |
+| 400 | `brak_roznicy` | `zwrocona` and `poprawna` are the same: no wrong verdict |
+| 403 | `profil_niedozwolony` | `profil` is not on the key's list, or is off the B2B list |
+| 400 | `brak_zgody` | `tekst` without `zgoda: true` |
+| 400 | `brak_tekstu` | `tekst` is empty after trimming |
+| 413 | `limit_dlugosci` | `tekst` is longer than 3000 characters |
+| 400 | `tekst_bez_zmiany_kwalifikacji` | `tekst` with the same `kwalifikacja` in both labels |
+| 413 | `za_duze_zadanie` | the body is over one comment's ceiling, as on the synchronous route (101,920 bytes) |
+| 429 | `limit_zgloszen_klucza` | the key's report pool is spent (`ponow_za_s`); it is apart from the assessment limits, which reports never spend |
+| 503 | `licznik_niedostepny` | the counters failed: nothing was counted (`ponow_za_s`) |
+| 502 | `przekazanie_nieudane` | the relay failed in a way a resend may cure (no answer in time, a `5xx`, `408` or `429`): **the report was not counted**, send it again |
+
+The checks run in this order: the shape, the key's report pool, the relay, the count. A
+refused report is neither counted nor relayed.
+
+**What a client does with a refusal:**
+- `502 przekazanie_nieudane`, `429` and `503`: the report was not counted. Send the **same**
+  report again, after `ponow_za_s` when the answer gives one. Only these are resent.
+- `200`, whatever `przekazanie` says, is final: the report is counted. Never send it again.
+- Any other `4xx` is a wrong request that retrying will not cure: a configuration error for
+  the forum's administrator.
+
+**A report is a claim.** It is not bound to a verdict the gateway gave (the gateway keeps
+none), and a report sent twice is **counted twice**: a client sends one report per
+moderator's decision.
+
+## `POST /api/v1/b2b/zgloszenia/wycofanie`
+
+A client **takes back the consent** it gave with a relayed report text. The gateway forwards
+the withdrawal at once, and the review deletes the cases and the ratings derived from them.
+Nothing is kept here and nothing retried: the client retries.
+
+Exactly **one** of:
+
+```json
+{ "id": "kom-1002" }
+```
+
+```json
+{ "wszystkie": true }
+```
+
+| Field | Description |
+|---|---|
+| `id` | The item id the report was sent with: withdraws that one report. |
+| `wszystkie` | `true`: withdraws every report of the key. |
+
+A key withdraws its own reports and nothing else. Any other field, both fields, neither, or
+a `wszystkie` that is not `true` is `400 bledne_wejscie`; the key's identity is the
+authenticated key, never a field of the request.
+
+### Response `200`
+
+```json
+{ "wycofano": true }
+```
+
+The withdrawal was carried out. It does **not** say whether anything was found: an `id` that
+never carried a text, one already withdrawn, one past its retention or another key's gets the
+same `200`. A withdrawal is idempotent, so sending it again is safe.
+
+### Errors
+
+| HTTP | `kod` | When |
+|---|---|---|
+| 400 | `bledne_wejscie` | the body is not a JSON object, neither or both of `id` and `wszystkie` are there (a field is there when its key is, `null` included), `wszystkie` is not `true`, or there is another field |
+| 400 | `bledny_identyfikator` | `id` is not a string of the item-id pattern (`null` included) |
+| 413 | `za_duze_zadanie` | the body is over one comment's ceiling, as on `zgloszenia` |
+| 429 | `limit_wycofan_klucza` | the key's withdrawal pool, a pool of its own with fixed limits (`ponow_za_s`): **the consent still stands**, send it again |
+| 503 | `licznik_niedostepny` | the counters failed: nothing was sent (`ponow_za_s`) |
+| 503 | `wycofanie_niedostepne` | the relay is not configured on this gateway: nothing was sent, **the consent still stands**, try again later |
+| 502 | `wycofanie_nieudane` | the review did not confirm: **the consent still stands**, send it again |
+
+The checks run in this order: the shape, the relay's configuration, the key's withdrawal pool,
+the relay, the count. So a `wycofanie_niedostepne` spends none of the key's pool, and a
+refused withdrawal reaches nothing. **A withdrawal must not be dropped**: retry `429`, `502`
+and `503` (after `ponow_za_s` when the answer gives one) until a `200`, which is final.
+
+**A key that is revoked or expired can withdraw nothing**, and the texts it relayed stay with
+the review until its retention deletes them. A client that is leaving withdraws everything
+(`wszystkie: true`) **before** its key goes.
