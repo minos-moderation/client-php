@@ -1,7 +1,8 @@
 # Minos 0.3.0 – raport z chmury (krok 1 z 3)
 
-Data: 2026-12-21. Nic nie zostało zmergowane ani otagowane. Żadnego prawdziwego klucza,
-żadnego wywołania bramki produkcyjnej (tylko mock i atrapy).
+Data: 2026-12-21 (aktualizacja po v0.3.0). Ta sesja niczego nie zmergowała ani nie otagowała.
+Właściciel wydał client-php v0.3.0 (37d6fad) i zmergował plugin #18 (8279dd3).
+Żadnego prawdziwego klucza, żadnego wywołania bramki produkcyjnej (tylko mock i atrapy).
 
 ## 1. PR-y i CI
 
@@ -12,25 +13,24 @@ Data: 2026-12-21. Nic nie zostało zmergowane ani otagowane. Żadnego prawdziweg
 | #17 zgłoszenia + wycofanie zgody (kontrakt, wektor, mock, R1–R7) | https://github.com/minos-moderation/client-php/pull/23 | draft, CI zielone; oparty na #21 | AKCEPTACJA @ 05c17a8 |
 | 0.3.0 wpis CHANGELOG (zawiera #21, #22, #23) | https://github.com/minos-moderation/client-php/pull/24 | draft, CI zielone | AKCEPTACJA @ 7281e24 |
 | plugin: reguła F11 | https://github.com/minos-moderation/plugin-phpbb/pull/18 | draft, CI 5/5 zielone | AKCEPTACJA @ 7339c37 |
-| plugin: R1–R7 | https://github.com/minos-moderation/plugin-phpbb/pull/19 | draft, CI 5/5 zielone @ 0db41c3 | AKCEPTACJA @ 0db41c3 (po 7 rundach) |
+| plugin: R1–R7 | https://github.com/minos-moderation/plugin-phpbb/pull/19 | draft; konflikt z main rozwiązany merge'em `4c8160d` (bez rebase), CI 5/5 zielone, 732 testy | AKCEPTACJA @ 0db41c3 (7 rund) + AKCEPTACJA delty konfliktu @ 4c8160d |
+| plugin: lock v0.3.0, `^0.3`, wersja 0.2.0, e2e na mocku 0.3.0 | https://github.com/minos-moderation/plugin-phpbb/pull/20 | draft, oparty na #19 (po jego merge'u przekierować na main); CI 5/5 zielone @ a74949d, 744 testy (12 e2e) | AKCEPTACJA @ a74949d |
+
+Pozycja plugin #18 jest zmergowana przez właściciela (8279dd3); client-php #21–#24: zob. v0.3.0.
 
 Uwagi:
 - Zadanie „Review trail" w PR-ach pluginu kończy się `startup_failure` na każdym headzie
   (także wcześniejszych). Nie wynika ze zmian; do sprawdzenia przez koordynatora.
 - Lokalnie tylko PHP 8.3; 7.4 pokrywa CI.
 
-## 2. Co musi zatwierdzić / otagować właściciel
+## 2. Co musi zrobić właściciel (stan po v0.3.0)
 
-1. Zmergować #21, #22, #23 po kolei albo samo #24 (zawiera wszystko; wtedy zamknąć #21–#23).
-2. Otagować `v0.3.0` na commicie merge (ta sesja nie tworzy tagów):
-   `git tag -a v0.3.0 -m v0.3.0 <commit>` i `git push origin v0.3.0`.
-3. Dopiero po tagu: osobny PR pluginu przenosi `composer.json` na `^0.3`, lock na v0.3.0,
-   podnosi `version`. Do tego czasu wiersze F11/R1–R7 w pluginie mają „0.3.0 (pending)",
-   a testy używają atrap, nie mocka 0.3.0. Po locku dojdą testy e2e na mocku.
-4. Zmergować plugin #18 i #19 (po locku albo przed nim; nie zależą od kodu klienta).
-5. Propozycja wydania pluginu: **0.2.0** (nowa funkcja + migracja). Workflow Release na `main`
-   (Actions → Release → Run workflow, tag `v0.2.0`, najpierw dry run), potem właściciel
-   wypycha tag `v0.2.0`; CI buduje `minos-moderation-0.2.0.zip`.
+1. Zmergować plugin #19, potem przekierować #20 na main i zmergować (lock jest przesunięty na tag v0.3.0 w #20).
+2. Wydanie pluginu **0.2.0**: workflow Release na `main` (Actions → Release → Run workflow, tag
+   `v0.2.0`, najpierw dry run), potem właściciel wypycha tag `v0.2.0` (sesje chmury nie tagują);
+   CI zbuduje `minos-moderation-0.2.0.zip`. Sprawdzone: paczka nie zawiera testów ani mocka.
+3. Do sprawdzenia: zadanie „Review trail" kończy się `startup_failure` w PR-ach pluginu
+   (także na wcześniejszych headach); nie wynika ze zmian.
 
 ## 3. Instalacja pluginu na testowym phpBB (krok 2)
 
@@ -68,9 +68,17 @@ Uwagi:
   luźne `assertEquals` w teście odtworzenia przykładów, wiersz R7 bez klauzuli „nie blokuje").
 - Plugin #18: sformułowanie wiersza F11 vs F5b; test e2e na mocku dopiero po locku.
 
+## 5a. Otwarte uwagi z PR #20 (drobne)
+
+- `docs/development.md`: wiersz `tests/Report` nadal mówi o mocku 0.2.1 bez tras zgłoszeń; sekcja Releasing
+  mówi, że `composer.json` ma `0.1.0`.
+- Test e2e 503 na wycofaniu nie sprawdza, że klucz i blokada zmiany klucza zostały nietknięte; test 401
+  nie sprawdza blokady przed samym 401 (sprawdza ją fałszywkowy `ReviewFixesTest`).
+- Na dysku zostały katalogi `/tmp/minos-phpbb-e2e-*` z wcześniejszej wersji testu (nie z commita).
+- Współdzielony `.git/config` klona pluginu został przez równoległe `composer` przepisany na obce
+  repozytoria; przywrócono `origin`. Żaden plik w PR-ach z tego nie pochodzi.
+
 ## 6. Nie zrobione
 
 - Sprawdzenie reguły #16 w pozostałych trzech pluginach (poza zakresem).
-- Podniesienie locka pluginu (wymaga tagu v0.3.0).
-- Testy e2e pluginu na mocku 0.3.0 (po locku).
 - Uruchomienie na PHP 7.4 lokalnie.
