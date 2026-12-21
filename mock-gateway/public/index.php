@@ -12,7 +12,9 @@ declare(strict_types=1);
  * the gateway documents for its routes; everything else is `404 nie_znaleziono`. A batch's
  * verdicts are delivered by `bin/worker.php`, not here — as in the real gateway, the
  * request only queues. The synchronous route, once opened (`MINOS_MOCK_SYNC=1`), answers
- * the verdict itself and queues nothing.
+ * the verdict itself and queues nothing. `POST /api/v1/b2b/zgloszenia` (a wrong-verdict
+ * report) and `POST /api/v1/b2b/zgloszenia/wycofanie` (a consent withdrawn) answer like the
+ * gateway's, also without `/v1`.
  */
 
 require __DIR__ . '/../autoload.php';
@@ -29,12 +31,19 @@ if (in_array($path, ['/api/v1/b2b/oceny', '/api/b2b/oceny'], true) && $method ==
     $answer = (new Intake(Config::fromEnv()))->handle($key, $force, (string)file_get_contents('php://input'), time());
 } elseif (in_array($path, ['/api/v1/b2b/ocena', '/api/b2b/ocena'], true) && $method === 'POST') {
     $answer = (new Intake(Config::fromEnv()))->handleSync($key, $force, (string)file_get_contents('php://input'));
+} elseif (in_array($path, ['/api/v1/b2b/zgloszenia', '/api/b2b/zgloszenia'], true) && $method === 'POST') {
+    $answer = (new Intake(Config::fromEnv()))->handleReport($key, $force, (string)file_get_contents('php://input'));
+} elseif (in_array($path, ['/api/v1/b2b/zgloszenia/wycofanie', '/api/b2b/zgloszenia/wycofanie'], true) && $method === 'POST') {
+    $answer = (new Intake(Config::fromEnv()))->handleWithdrawal($key, $force, (string)file_get_contents('php://input'));
 } else {
     $answer = ['status' => 404, 'body' => ['blad' => ['kod' => 'nie_znaleziono', 'komunikat' => 'Nie ma tu nic.']]];
 }
 
 http_response_code($answer['status']);
 header('Cache-Control: no-store');
+foreach ($answer['headers'] ?? [] as $name => $value) {
+    header($name . ': ' . $value);
+}
 if (isset($answer['raw'])) {
     // A mock-only scenario: a body that is not JSON (`X-Minos-Mock-Error: 503-nie-json`).
     header('Content-Type: text/html; charset=utf-8');

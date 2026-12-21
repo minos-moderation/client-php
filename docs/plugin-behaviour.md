@@ -27,7 +27,9 @@ rule is stated, and the [index](#index) names them all.
 - **F2** The minimum time-out is 20 minutes: a shorter one publishes or holds before the
   gateway answers under load.
 - **F3** Switched off means the plugin does nothing: the receiver answers 404, nothing is
-  submitted, retried or swept, and the switch releases nothing already held.
+  submitted, retried or swept, and the switch releases nothing already held. The one
+  exception is a withdrawal of consent (R6), which a switched-off plugin still sends and
+  retries; a report waiting to be sent is not sent while it is off (R4).
 - **F4** The receiver refuses with 401 when no usable secret is stored; a signature check
   against an empty secret is never "valid".
 - **F5a** 429, any 5xx, network failures and a 2xx that does not accept the item are
@@ -71,6 +73,13 @@ rule is stated, and the [index](#index) names them all.
   maintenance mode, a closed forum, a read-only mode, a load limit) is a lost verdict unless
   it is a non-`2xx`, which the gateway retries: either the receiver runs in that state, or
   the platform's answer there is a non-`2xx`.
+- **F11** A `503` never invalidates the key. Only `401` says the key itself is refused (F5b). The gateway's
+  three key-store `503`s (`klucz_odtwarzany`, `magazyn_kluczy_nieuzgodniony`,
+  `magazyn_niedostepny`) are transient: the comment stays pending, the plugin waits
+  `ponow_za_s` (the `Retry-After` header carries the same number) and sends again with the
+  **same** key, which stays configured, never marked revoked or replaced. The forum's
+  administrator sees the reason in the plugin's log or status page: the `kod` and that it
+  is waiting, never "the key is invalid" (F5a and F5c apply as for any `503`).
 
 ## What is sent
 
@@ -162,6 +171,69 @@ rule is stated, and the [index](#index) names them all.
   under the forum's own rules and is not the plugin's to delete. Every plugin's README
   names what outlives the 30 days, because the forum's privacy notice has to say so.
 
+## Reporting a wrong verdict, and withdrawing consent
+
+The gateway counts a client's report that a verdict was wrong, and, only with the forum's
+consent, relays the comment's text to a human review ([the contract](contract.md#post-apiv1b2bzgloszenia)).
+The pilot's false-block rate is measured from these reports.
+
+- **R1** A plugin reports when a **moderator** decides against a verdict it holds: restoring
+  a post the gateway blocked (`zablokowane` → `bezpieczne`), or hiding one the gateway let
+  through (to `zablokowane`) as a moderation decision. A deletion the author asked for, or
+  one made for a reason that is not about the verdict, is no report. It reports nothing for a post without a verdict
+  (`nieocenione`, a time-out, an unsent post), for a decision of its own (the failure mode,
+  a late verdict, A3, A6) or for an edit by a person who is not a moderator. A moderator's
+  decision is reported once, when it is made.
+- **R2** The report carries the post's item id as it was sent for that verdict
+  (`<platform>:<post id>`, with `.<n>` for a revision, S3), the verdict's `wersja` (`null`
+  when it had none), the label the gateway gave (`zwrocona`: the verdict's `kwalifikacja`
+  and its first `kategoria` in the sorted list, or `null`), the label the moderator's
+  decision means (`poprawna`: its `kwalifikacja`, `kategoria` `null`) and the `profil` the
+  post was assessed on. A decision that leaves the label as it was is no report (the gateway
+  refuses it with `brak_roznicy`).
+- **R3** The post's text leaves the forum only behind an explicit consent setting of the
+  forum (`zgoda: true`), which is **off by default**, says in the administrator's words what
+  is sent and where, and is switched on by a person, never by an upgrade. The text is the text
+  that was assessed (A1), sent only when the report changes `kwalifikacja`. The consent is
+  read when the report is **sent**, not when it is queued: a report queued under a consent
+  that has been withdrawn since goes without its text. Without the consent a report has
+  labels and numbers only.
+- **R4** What a plugin does with the gateway's answer: `200` is final, whatever
+  `przekazanie` says. `wylaczone` and `bez_tresci` are no error; `odrzucone` is a counted report
+  whose text the review did not take: the plugin tells the forum's administrator that the
+  consented text was lost and does not send it again. `502 przekazanie_nieudane`, `429`,
+  `503` (F11 for the key store's), any other `5xx`, a time-out and a failed connection mean
+  the report was not counted, or that nothing is known: the plugin keeps it and sends the
+  **same** report again (a report counted twice is the safer error, a lost one is not), after
+  `ponow_za_s` when the answer gives one, else after a pause that starts at 60 seconds, doubles
+  and stops growing at one hour (F5a). Any other `4xx` is a configuration error (F5b): logged
+  by its code, told to the administrator, never resent. While the plugin is switched off
+  (F3) its waiting reports are kept, not sent, and fall under A8's 30 days.
+- **R5** A report sent twice is counted twice, so a plugin sends one report per moderator
+  decision: it records that a decision was reported before it sends, and a retry of a report
+  the gateway did not count (R4) is the same report, not a second one. A moderator who
+  reverses the decision makes a new decision, with its own report.
+- **R6** A withdrawal is not dropped. The plugin sends `wszystkie: true` when the forum
+  switches the consent setting off, and `id` (the item id the report used) when a person asks
+  for one reported post to be taken out of review. A `429`, `502`, `503` or any other `5xx`, a
+  time-out and a failed connection leave the consent standing: the plugin keeps the
+  withdrawal and sends it again, after `ponow_za_s` when the answer gives one, else after the
+  pause of R4, until a `200`, which is final whether or not anything was found. A `4xx` other
+  than `429` (a `401`, a malformed request) cannot be cured by sending again: it is logged by
+  its code and told to the administrator, who still has the consent to take back at the
+  review by hand, and the withdrawal stays queued until the configuration is mended. A
+  withdrawal waits for any report carrying text that is being sent to finish, and is sent
+  again after it if that report got an answer after the withdrawal, so a text cannot reach the
+  review after its consent was taken back.
+  A withdrawal survives a restart, a switched-off plugin (F3 holds back submitting posts, not
+  taking consent back) and a failing row (F6). A text a pending report still holds is deleted
+  with the withdrawal.
+- **R7** Before the forum's key is revoked or the plugin is uninstalled, it withdraws
+  everything (`wszystkie: true`) and waits for the `200`, for a bounded time its README names, never blocking the uninstall on a gateway that keeps refusing (the plugin then says what is left): a revoked key can withdraw nothing,
+  and the texts it relayed then stay with the review until its retention ends. The
+  plugin's README says so, and says what a withdrawal that could not be sent leaves behind. A
+  pending report holding a text is part of the plugin's own data (A8).
+
 ## Packaging
 
 - **P1** The release archive ships no `composer.lock`, tests or mock gateway. `client-php`
@@ -193,7 +265,7 @@ rule is stated, and the [index](#index) names them all.
 |---|---|---|
 | `F1` | fail-closed by default | 2026-09-30 |
 | `F2` | a time-out of at least 20 minutes | 2026-09-30 |
-| `F3` | switched off: 404, and nothing happens | 2026-09-30 |
+| `F3` | switched off: 404, and nothing happens, a withdrawal of consent (R6) excepted | 2026-09-30, extended 2026-12-20 |
 | `F4` | 401 without a usable secret | 2026-09-30 |
 | `F5a` | retry 429, 5xx, 408, network failures and a 2xx that accepts nothing; only `202` accepts | 2026-09-30, reworded 2026-10-28 |
 | `F5b` | any other 4xx is a configuration error | 2026-09-30, reworded 2026-10-28 |
@@ -204,6 +276,7 @@ rule is stated, and the [index](#index) names them all.
 | `F8` | switched on without a usable configuration: the failure mode; a fresh install is off | 2026-10-28 |
 | `F9` | switched on again: what waited is re-sent with a fresh time-out | 2026-10-28 |
 | `F10` | the receiver answers `2xx` only for a stored verdict; a platform page in its place must be a non-`2xx` | 2026-11-05 |
+| `F11` | a `503` never invalidates the key: the key store's three are transient, the comment stays pending, the same key is tried again after `ponow_za_s` | 2026-12-14 |
 | `S1` | `tekst` is what the reader sees, `title`/`alt` included; nothing hidden (an `href`, an image's address) is added | 2026-09-30, extended 2026-10-28 and 2026-11-05 |
 | `S2` | links, domains, first post; never account data; an image's address is not a link | 2026-09-30, extended 2026-11-05 |
 | `S3` | an edit of a waiting post is `<id>.<n>`; an older revision's verdict is ignored; Discourse's accepted exemption | 2026-09-30, extended 2026-11-05 |
@@ -225,6 +298,13 @@ rule is stated, and the [index](#index) names them all.
 | `A6` | a late verdict also applies to a post the failure mode held | 2026-10-28 |
 | `A7` | `wsparcie` is an active signal for moderators, also after a person's decision, never an automatic removal; a mask is still published | 2026-10-28, extended 2026-11-05 |
 | `A8` | the plugin's own data (the original, the verdicts) is kept 30 days; the platform's records follow the forum's rules | 2026-10-28, extended 2026-10-28 |
+| `R1` | a moderator's decision against a verdict is reported; nothing else is | 2026-12-20 |
+| `R2` | what a report carries: the item id, `wersja`, the two labels, the profile | 2026-12-20 |
+| `R3` | the text leaves only behind a consent setting that is off by default | 2026-12-20 |
+| `R4` | `200` is final; `wylaczone` is no error; `odrzucone` is told to the operator; `502`, `429`, `503` are sent again | 2026-12-20 |
+| `R5` | one report per moderator decision; a retry is not a second report | 2026-12-20 |
+| `R6` | a withdrawal is kept and sent again until a `200`, also with the plugin off | 2026-12-20 |
+| `R7` | everything is withdrawn before the key is revoked or the plugin uninstalled | 2026-12-20 |
 | `P1` | the archive carries no lock file, tests or mock, and pins the client | 2026-09-30, reworded 2026-10-28 |
 | `D1` | this file is the one source; `CLAUDE.md` points at it, `docs/development.md` maps it; an accepted exemption, an optional rule not implemented | 2026-09-30, reworded 2026-10-28, extended 2026-11-05 |
 | `D2` | shared compliance scenarios in `scenarios/` | 2026-10-28 |

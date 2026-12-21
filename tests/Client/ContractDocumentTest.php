@@ -126,6 +126,23 @@ final class ContractDocumentTest extends TestCase
     }
 
     /**
+     * The global B2B ceiling is cited from the gateway's facts file, not copied: the key
+     * section names the source, its key and the window, and carries no hand-written count.
+     */
+    public function testTheGlobalCeilingIsCitedFromTheGatewaysFactsNotCopied(): void
+    {
+        self::assertSame(1, preg_match('/^## The key\n(.*?)(?=^## )/ms', $this->document, $m),
+            'the key section must be found in docs/contract.md');
+        $section = $m[1];
+        foreach (['gateway-facts.v1.json', 'b2b.limits.GATEWAY_B2B_RATE_GLOBAL_HOUR',
+            'b2b.global_hour_window', 'clock_hour_utc', 'full hour'] as $cited) {
+            self::assertStringContainsString($cited, $section, $cited);
+        }
+        self::assertSame(0, preg_match('/\b\d[\d,]*\s+requests\s+an\s+hour\b/i', $section),
+            'the ceiling is read from the facts file; a count of requests an hour must not be copied here');
+    }
+
+    /**
      * The code or text between `<!-- <name>:start -->` and `<!-- <name>:end -->`, without
      * its fence.
      */

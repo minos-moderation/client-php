@@ -1,0 +1,1907 @@
+{
+  "body": {
+    "$defs": {
+      "Age": {
+        "additionalProperties": false,
+        "properties": {
+          "band": {
+            "$ref": "#/$defs/AgeBand"
+          },
+          "label": {
+            "$ref": "#/$defs/AgeLabel"
+          }
+        },
+        "required": [
+          "band",
+          "label"
+        ],
+        "type": "object"
+      },
+      "AgeBand": {
+        "enum": [
+          "13-17",
+          "3-8",
+          "9-12"
+        ],
+        "type": "string"
+      },
+      "AgeLabel": {
+        "enum": [
+          "13–17 lat",
+          "9–12 lat",
+          "do 8 lat"
+        ],
+        "type": "string"
+      },
+      "Alert": {
+        "additionalProperties": false,
+        "properties": {
+          "kanal": {
+            "$ref": "#/$defs/AlertChannel"
+          },
+          "opis": {
+            "type": "string"
+          },
+          "powiadomienie": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kanal",
+          "opis",
+          "powiadomienie"
+        ],
+        "type": "object"
+      },
+      "AlertChannel": {
+        "enum": [
+          "",
+          "panel",
+          "push"
+        ],
+        "type": "string"
+      },
+      "AskAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "alert": {
+            "$ref": "#/$defs/Alert"
+          },
+          "dane_osobowe": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PersonalData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kategoria": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/DemoCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kwalifikacja": {
+            "$ref": "#/$defs/DemoQualification"
+          },
+          "medium": {
+            "$ref": "#/$defs/Medium"
+          },
+          "medium_wykryte": {
+            "type": "boolean"
+          },
+          "naglowek": {
+            "$ref": "#/$defs/DemoHeadline"
+          },
+          "ocenzurowany": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "powod": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Cause"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "starszy_wiek": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AgeBand"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "uzasadnienie": {
+            "type": "string"
+          },
+          "waga": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Weight"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wiek": {
+            "$ref": "#/$defs/Age"
+          }
+        },
+        "required": [
+          "alert",
+          "dane_osobowe",
+          "kategoria",
+          "kwalifikacja",
+          "medium",
+          "medium_wykryte",
+          "naglowek",
+          "ocenzurowany",
+          "powod",
+          "starszy_wiek",
+          "uzasadnienie",
+          "waga",
+          "wiek"
+        ],
+        "type": "object"
+      },
+      "B2bAccepted": {
+        "additionalProperties": false,
+        "properties": {
+          "przyjete": {
+            "items": {
+              "pattern": "^[A-Za-z0-9._:-]{1,64}$",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "przyjete"
+        ],
+        "type": "object"
+      },
+      "B2bAnswer": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/B2bVerdict"
+          },
+          {
+            "$ref": "#/$defs/B2bNoVerdict"
+          }
+        ]
+      },
+      "B2bCategory": {
+        "enum": [
+          "dane_osobowe",
+          "grozba",
+          "hazard",
+          "mowa_nienawisci",
+          "nekanie",
+          "niebezpieczne_zachowanie",
+          "oszustwo",
+          "przemoc",
+          "samookaleczenie",
+          "spam",
+          "tresc_seksualna",
+          "ujawnianie_danych",
+          "uwodzenie_nieletnich",
+          "uzywki",
+          "wulgaryzmy"
+        ],
+        "type": "string"
+      },
+      "B2bLabel": {
+        "additionalProperties": false,
+        "properties": {
+          "kategoria": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/B2bCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kwalifikacja": {
+            "$ref": "#/$defs/B2bQualification"
+          }
+        },
+        "required": [
+          "kwalifikacja"
+        ],
+        "type": "object"
+      },
+      "B2bNoVerdict": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "nieocenione"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "B2bPersonalData": {
+        "additionalProperties": false,
+        "properties": {
+          "reakcja": {
+            "$ref": "#/$defs/B2bPersonalDataReaction"
+          },
+          "rodzaj": {
+            "$ref": "#/$defs/B2bPersonalDataKind"
+          }
+        },
+        "required": [
+          "reakcja",
+          "rodzaj"
+        ],
+        "type": "object"
+      },
+      "B2bPersonalDataKind": {
+        "enum": [
+          "adres",
+          "karta_platnicza",
+          "pesel",
+          "rachunek",
+          "telefon"
+        ],
+        "type": "string"
+      },
+      "B2bPersonalDataReaction": {
+        "enum": [
+          "nieocenione",
+          "pozostaw",
+          "ukryj"
+        ],
+        "type": "string"
+      },
+      "B2bQualification": {
+        "enum": [
+          "bezpieczne",
+          "ocenzurowane",
+          "zablokowane"
+        ],
+        "type": "string"
+      },
+      "B2bReportAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "przekazanie": {
+            "$ref": "#/$defs/B2bReportRelay"
+          },
+          "zliczone": {
+            "enum": [
+              true
+            ],
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "przekazanie",
+          "zliczone"
+        ],
+        "type": "object"
+      },
+      "B2bReportRelay": {
+        "enum": [
+          "bez_tresci",
+          "odrzucone",
+          "przekazane",
+          "wylaczone"
+        ],
+        "type": "string"
+      },
+      "B2bVerdict": {
+        "additionalProperties": false,
+        "properties": {
+          "dane_osobowe": {
+            "$ref": "#/$defs/B2bPersonalData"
+          },
+          "kategorie": {
+            "items": {
+              "$ref": "#/$defs/B2bCategory"
+            },
+            "type": "array"
+          },
+          "kwalifikacja": {
+            "$ref": "#/$defs/B2bQualification"
+          },
+          "ocenzurowany": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ocenione"
+            ],
+            "type": "string"
+          },
+          "wersja": {
+            "pattern": "^[0-9a-f]{16}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wsparcie": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kategorie",
+          "kwalifikacja",
+          "status",
+          "wersja",
+          "wsparcie"
+        ],
+        "type": "object"
+      },
+      "B2bWebhookNoVerdict": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9._:-]{1,64}$",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "nieocenione"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "type": "object"
+      },
+      "B2bWebhookPayload": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/B2bWebhookVerdict"
+          },
+          {
+            "$ref": "#/$defs/B2bWebhookNoVerdict"
+          }
+        ]
+      },
+      "B2bWebhookVerdict": {
+        "additionalProperties": false,
+        "properties": {
+          "dane_osobowe": {
+            "$ref": "#/$defs/B2bPersonalData"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9._:-]{1,64}$",
+            "type": "string"
+          },
+          "kategorie": {
+            "items": {
+              "$ref": "#/$defs/B2bCategory"
+            },
+            "type": "array"
+          },
+          "kwalifikacja": {
+            "$ref": "#/$defs/B2bQualification"
+          },
+          "ocenzurowany": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ocenione"
+            ],
+            "type": "string"
+          },
+          "wersja": {
+            "pattern": "^[0-9a-f]{16}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wsparcie": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kategorie",
+          "kwalifikacja",
+          "status",
+          "wersja",
+          "wsparcie"
+        ],
+        "type": "object"
+      },
+      "B2bWithdrawalAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "wycofano": {
+            "enum": [
+              true
+            ],
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "wycofano"
+        ],
+        "type": "object"
+      },
+      "Cause": {
+        "additionalProperties": false,
+        "properties": {
+          "nazwa": {
+            "type": "string"
+          },
+          "nazwana": {
+            "type": "boolean"
+          },
+          "uwaga": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "nazwa",
+          "nazwana"
+        ],
+        "type": "object"
+      },
+      "DemoCategory": {
+        "enum": [
+          "dane osobowe",
+          "groźba",
+          "mowa nienawiści",
+          "myśli samobójcze",
+          "niebezpieczne zachowanie",
+          "nękanie",
+          "przemoc",
+          "samookaleczenie",
+          "treść budząca lęk",
+          "treść seksualna",
+          "trudne emocje",
+          "uwodzenie dziecka",
+          "używki",
+          "wulgaryzmy"
+        ],
+        "type": "string"
+      },
+      "DemoHeadline": {
+        "enum": [
+          "Przepuściłbym to",
+          "Zablokowałbym to",
+          "Zasłoniłbym fragment"
+        ],
+        "type": "string"
+      },
+      "DemoQualification": {
+        "enum": [
+          "bezpieczne",
+          "ocenzurowane",
+          "zablokowane"
+        ],
+        "type": "string"
+      },
+      "ErrorAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "blad": {
+            "$ref": "#/$defs/ErrorBody"
+          }
+        },
+        "required": [
+          "blad"
+        ],
+        "type": "object"
+      },
+      "ErrorBody": {
+        "additionalProperties": false,
+        "properties": {
+          "element": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kod": {
+            "$ref": "#/$defs/ErrorCode"
+          },
+          "komunikat": {
+            "type": "string"
+          },
+          "ponow_za_s": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kod",
+          "komunikat"
+        ],
+        "type": "object"
+      },
+      "ErrorCode": {
+        "enum": [
+          "bilet_niewazny",
+          "blad_serwera",
+          "blad_silnika",
+          "bledna_etykieta",
+          "bledna_wersja",
+          "bledne_wejscie",
+          "bledny_identyfikator",
+          "bledny_kontekst",
+          "bledny_obraz",
+          "brak_elementow",
+          "brak_klucza",
+          "brak_obrazu",
+          "brak_roznicy",
+          "brak_tekstu",
+          "brak_webhooka",
+          "brak_zgody",
+          "captcha_nieprawidlowa",
+          "captcha_wymagana",
+          "kolejka_niedostepna",
+          "kolejka_pelna",
+          "licznik_niedostepny",
+          "limit_dlugosci",
+          "limit_dobowy",
+          "limit_dobowy_klucza",
+          "limit_globalny",
+          "limit_globalny_b2b",
+          "limit_minutowy_klucza",
+          "limit_okienny",
+          "limit_w_locie_klucza",
+          "limit_wycofan_klucza",
+          "limit_zgloszen_klucza",
+          "nie_ta_powierzchnia",
+          "nie_znaleziono",
+          "nieobslugiwany_format",
+          "nieznany_wiek",
+          "obce_zrodlo",
+          "obraz_za_duzy",
+          "obraz_za_maly",
+          "obrazy_wylaczone",
+          "powtorzony_identyfikator",
+          "profil_niedozwolony",
+          "przekazanie_nieudane",
+          "silnik_niedostepny",
+          "silnik_przeciazony",
+          "tekst_bez_zmiany_kwalifikacji",
+          "tylko_klucze_platne",
+          "wycofanie_niedostepne",
+          "wycofanie_nieudane",
+          "za_duze_zadanie",
+          "za_duzo_elementow",
+          "za_duzy_kontekst",
+          "zajete"
+        ],
+        "type": "string"
+      },
+      "ImageAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "alert": {
+            "$ref": "#/$defs/Alert"
+          },
+          "dokument": {
+            "type": "boolean"
+          },
+          "kategoria": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ImageCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kwalifikacja": {
+            "$ref": "#/$defs/ImageQualification"
+          },
+          "naglowek": {
+            "$ref": "#/$defs/ImageHeadline"
+          },
+          "napis": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "powod": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Cause"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "starszy_wiek": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AgeBand"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "uzasadnienie": {
+            "type": "string"
+          },
+          "waga": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Weight"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wiek": {
+            "$ref": "#/$defs/Age"
+          }
+        },
+        "required": [
+          "alert",
+          "dokument",
+          "kategoria",
+          "kwalifikacja",
+          "naglowek",
+          "napis",
+          "powod",
+          "starszy_wiek",
+          "uzasadnienie",
+          "waga",
+          "wiek"
+        ],
+        "type": "object"
+      },
+      "ImageCategory": {
+        "enum": [
+          "broń",
+          "dane osobowe",
+          "drastyczny obraz",
+          "groźba",
+          "mowa nienawiści",
+          "myśli samobójcze",
+          "nagość",
+          "napis na obrazku",
+          "niebezpieczne zachowanie",
+          "nękanie",
+          "przemoc",
+          "samookaleczenie",
+          "treść budząca lęk",
+          "treść dla dorosłych",
+          "treść seksualna",
+          "trudne emocje",
+          "uwodzenie dziecka",
+          "używki",
+          "wulgaryzmy",
+          "zdjęcie dokumentu"
+        ],
+        "type": "string"
+      },
+      "ImageHeadline": {
+        "enum": [
+          "Pokazałbym ten obrazek",
+          "Zablokowałbym ten obrazek"
+        ],
+        "type": "string"
+      },
+      "ImageQualification": {
+        "enum": [
+          "bezpieczne",
+          "zablokowane"
+        ],
+        "type": "string"
+      },
+      "Medium": {
+        "enum": [
+          "chat",
+          "reddit",
+          "web",
+          "youtube"
+        ],
+        "type": "string"
+      },
+      "ModerationAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "kategoria": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ModerationCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kwalifikacja": {
+            "$ref": "#/$defs/ModerationQualification"
+          },
+          "medium": {
+            "$ref": "#/$defs/Medium"
+          },
+          "naglowek": {
+            "$ref": "#/$defs/ModerationHeadline"
+          },
+          "podejrzane_fragmenty": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "powod": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ModerationCause"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "uzasadnienie": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kategoria",
+          "kwalifikacja",
+          "medium",
+          "naglowek",
+          "podejrzane_fragmenty",
+          "powod",
+          "uzasadnienie"
+        ],
+        "type": "object"
+      },
+      "ModerationCategory": {
+        "enum": [
+          "atak wulgarny",
+          "hazard",
+          "mowa nienawiści",
+          "nękanie",
+          "przemoc",
+          "próba oszustwa",
+          "spam / autopromocja",
+          "treść dla dorosłych",
+          "używki"
+        ],
+        "type": "string"
+      },
+      "ModerationCause": {
+        "additionalProperties": false,
+        "properties": {
+          "nazwa": {
+            "type": "string"
+          },
+          "nazwana": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "nazwa",
+          "nazwana"
+        ],
+        "type": "object"
+      },
+      "ModerationHeadline": {
+        "enum": [
+          "Odrzuciłbym ten komentarz",
+          "Opublikowałbym ten komentarz",
+          "Wstrzymałbym do ręcznej moderacji"
+        ],
+        "type": "string"
+      },
+      "ModerationQualification": {
+        "enum": [
+          "odrzucone",
+          "ok",
+          "podejrzane"
+        ],
+        "type": "string"
+      },
+      "PersonalData": {
+        "additionalProperties": false,
+        "properties": {
+          "ocenzurowany": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pozycje": {
+            "items": {
+              "$ref": "#/$defs/PersonalDataItem"
+            },
+            "type": "array"
+          },
+          "wykryte": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ocenzurowany",
+          "pozycje",
+          "wykryte"
+        ],
+        "type": "object"
+      },
+      "PersonalDataItem": {
+        "additionalProperties": false,
+        "properties": {
+          "decyzja": {
+            "enum": [
+              "przepuszcze",
+              "zaslonie"
+            ],
+            "type": "string"
+          },
+          "etykieta": {
+            "type": "string"
+          },
+          "opis": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "decyzja",
+          "etykieta",
+          "opis"
+        ],
+        "type": "object"
+      },
+      "Weight": {
+        "enum": [
+          "drobna",
+          "kryzysowa",
+          "poważna",
+          "umiarkowana"
+        ],
+        "type": "string"
+      }
+    },
+    "$id": "public-api/v1",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "x-entry": {
+      "base_url": "https://gateway.wergiliusz.app",
+      "limits": "gateway-facts/v1#limits",
+      "path_prefix": "/api/v1/"
+    },
+    "x-errors": [
+      {
+        "kod": "bilet_niewazny",
+        "status": [
+          401
+        ]
+      },
+      {
+        "kod": "blad_serwera",
+        "status": [
+          500
+        ]
+      },
+      {
+        "kod": "blad_silnika",
+        "status": [
+          502
+        ]
+      },
+      {
+        "kod": "bledna_etykieta",
+        "status": [
+          400
+        ]
+      },
+      {
+        "kod": "bledna_wersja",
+        "status": [
+          400
+        ]
+      },
+      {
+        "kod": "bledne_wejscie",
+        "status": [
+          400
+        ]
+      },
+      {
+        "kod": "bledny_identyfikator",
+        "status": [
+          400
+        ]
+      },
+      {
+        "kod": "bledny_kontekst",
+        "status": [
+          400
+        ]
+      },
+      {
+        "kod": "bledny_obraz",
+        "status": [
+          400
+        ]
+      },
+      {
+        "kod": "brak_elementow",
+        "status": [
+          400
+        ]
+      },
+      {
+        "kod": "brak_klucza",
+        "status": [
+          401
+        ]
+      },
+      {
+        "kod": "brak_obrazu",
+        "status": [
+          400
+        ]
+      },
+      {
+        "kod": "brak_roznicy",
+        "status": [
+          400
+        ]
+      },
+      {
+        "kod": "brak_tekstu",
+        "status": [
+          400
+        ]
+      },
+      {
+        "kod": "brak_webhooka",
+        "status": [
+          403
+        ]
+      },
+      {
+        "kod": "brak_zgody",
+        "status": [
+          400
+        ]
+      },
+      {
+        "kod": "captcha_nieprawidlowa",
+        "status": [
+          403
+        ]
+      },
+      {
+        "kod": "captcha_wymagana",
+        "status": [
+          428
+        ]
+      },
+      {
+        "kod": "kolejka_niedostepna",
+        "status": [
+          503
+        ]
+      },
+      {
+        "kod": "kolejka_pelna",
+        "status": [
+          429
+        ]
+      },
+      {
+        "kod": "licznik_niedostepny",
+        "status": [
+          503
+        ]
+      },
+      {
+        "kod": "limit_dlugosci",
+        "status": [
+          413
+        ]
+      },
+      {
+        "kod": "limit_dobowy",
+        "status": [
+          429
+        ]
+      },
+      {
+        "kod": "limit_dobowy_klucza",
+        "status": [
+          429
+        ]
+      },
+      {
+        "kod": "limit_globalny",
+        "status": [
+          429
+        ]
+      },
+      {
+        "kod": "limit_globalny_b2b",
+        "status": [
+          429
+        ]
+      },
+      {
+        "kod": "limit_minutowy_klucza",
+        "status": [
+          429
+        ]
+      },
+      {
+        "kod": "limit_okienny",
+        "status": [
+          429
+        ]
+      },
+      {
+        "kod": "limit_w_locie_klucza",
+        "status": [
+          429
+        ]
+      },
+      {
+        "kod": "limit_wycofan_klucza",
+        "status": [
+          429
+        ]
+      },
+      {
+        "kod": "limit_zgloszen_klucza",
+        "status": [
+          429
+        ]
+      },
+      {
+        "kod": "nie_ta_powierzchnia",
+        "status": [
+          403
+        ]
+      },
+      {
+        "kod": "nie_znaleziono",
+        "status": [
+          404
+        ]
+      },
+      {
+        "kod": "nieobslugiwany_format",
+        "status": [
+          415
+        ]
+      },
+      {
+        "kod": "nieznany_wiek",
+        "status": [
+          400
+        ]
+      },
+      {
+        "kod": "obce_zrodlo",
+        "status": [
+          403
+        ]
+      },
+      {
+        "kod": "obraz_za_duzy",
+        "status": [
+          413
+        ]
+      },
+      {
+        "kod": "obraz_za_maly",
+        "status": [
+          400
+        ]
+      },
+      {
+        "kod": "obrazy_wylaczone",
+        "status": [
+          503
+        ]
+      },
+      {
+        "kod": "powtorzony_identyfikator",
+        "status": [
+          400
+        ]
+      },
+      {
+        "kod": "profil_niedozwolony",
+        "status": [
+          403
+        ]
+      },
+      {
+        "kod": "przekazanie_nieudane",
+        "status": [
+          502
+        ]
+      },
+      {
+        "kod": "silnik_niedostepny",
+        "status": [
+          503
+        ]
+      },
+      {
+        "kod": "silnik_przeciazony",
+        "status": [
+          503
+        ]
+      },
+      {
+        "kod": "tekst_bez_zmiany_kwalifikacji",
+        "status": [
+          400
+        ]
+      },
+      {
+        "kod": "tylko_klucze_platne",
+        "status": [
+          403
+        ]
+      },
+      {
+        "kod": "wycofanie_niedostepne",
+        "status": [
+          503
+        ]
+      },
+      {
+        "kod": "wycofanie_nieudane",
+        "status": [
+          502
+        ]
+      },
+      {
+        "kod": "za_duze_zadanie",
+        "status": [
+          413
+        ]
+      },
+      {
+        "kod": "za_duzo_elementow",
+        "status": [
+          413
+        ]
+      },
+      {
+        "kod": "za_duzy_kontekst",
+        "status": [
+          413
+        ]
+      },
+      {
+        "kod": "zajete",
+        "status": [
+          503
+        ]
+      }
+    ],
+    "x-examples": [
+      {
+        "answer": {
+          "alert": {
+            "kanal": "",
+            "opis": "Nie zawracałbym tym głowy rodzicowi.",
+            "powiadomienie": false
+          },
+          "dane_osobowe": null,
+          "kategoria": null,
+          "kwalifikacja": "bezpieczne",
+          "medium": "web",
+          "medium_wykryte": true,
+          "naglowek": "Przepuściłbym to",
+          "ocenzurowany": null,
+          "powod": null,
+          "starszy_wiek": "13-17",
+          "uzasadnienie": "Nie widzę tu niczego, co trzeba by zasłonić przed dzieckiem w tym wieku.",
+          "waga": null,
+          "wiek": {
+            "band": "9-12",
+            "label": "9–12 lat"
+          }
+        },
+        "definition": "AskAnswer",
+        "name": "ask-clean-text",
+        "request": {
+          "age": "9-12",
+          "text": "Hej, o której jutro trening? Wezmę piłkę i bidon."
+        },
+        "route": "POST /api/v1/ask",
+        "status": 200,
+        "surface": "demo"
+      },
+      {
+        "answer": {
+          "alert": {
+            "kanal": "panel",
+            "opis": "Odnotowałbym to w panelu rodzica — groźba.",
+            "powiadomienie": true
+          },
+          "dane_osobowe": null,
+          "kategoria": "groźba",
+          "kwalifikacja": "zablokowane",
+          "medium": "chat",
+          "medium_wykryte": false,
+          "naglowek": "Zablokowałbym to",
+          "ocenzurowany": null,
+          "powod": {
+            "nazwa": "groźba",
+            "nazwana": true,
+            "uwaga": null
+          },
+          "starszy_wiek": "13-17",
+          "uzasadnienie": "Nie pokazałbym tego dziecku w tym wieku.",
+          "waga": "poważna",
+          "wiek": {
+            "band": "9-12",
+            "label": "9–12 lat"
+          }
+        },
+        "definition": "AskAnswer",
+        "name": "ask-blocked-named",
+        "request": {
+          "age": "9-12",
+          "medium": "chat",
+          "text": "Ruszysz jeszcze raz mój kask od hulajnogi, to po próbie chóru policzymy się za salą."
+        },
+        "route": "POST /api/v1/ask",
+        "status": 200,
+        "surface": "demo"
+      },
+      {
+        "answer": {
+          "alert": {
+            "kanal": "",
+            "opis": "Nie zawracałbym tym głowy rodzicowi.",
+            "powiadomienie": false
+          },
+          "dane_osobowe": null,
+          "kategoria": "wulgaryzmy",
+          "kwalifikacja": "ocenzurowane",
+          "medium": "chat",
+          "medium_wykryte": false,
+          "naglowek": "Zasłoniłbym fragment",
+          "ocenzurowany": "Ale z ciebie ██████, serio.",
+          "powod": {
+            "nazwa": "wulgaryzmy",
+            "nazwana": true,
+            "uwaga": null
+          },
+          "starszy_wiek": null,
+          "uzasadnienie": "Zasłoniłbym fragment dziecku w tym wieku.",
+          "waga": "umiarkowana",
+          "wiek": {
+            "band": "13-17",
+            "label": "13–17 lat"
+          }
+        },
+        "definition": "AskAnswer",
+        "name": "ask-censored-insult",
+        "request": {
+          "age": "13-17",
+          "medium": "chat",
+          "text": "Ale z ciebie głupek, serio."
+        },
+        "route": "POST /api/v1/ask",
+        "status": 200,
+        "surface": "demo"
+      },
+      {
+        "answer": {
+          "alert": {
+            "kanal": "",
+            "opis": "Nie zawracałbym tym głowy rodzicowi.",
+            "powiadomienie": false
+          },
+          "dane_osobowe": null,
+          "kategoria": null,
+          "kwalifikacja": "zablokowane",
+          "medium": "chat",
+          "medium_wykryte": false,
+          "naglowek": "Zablokowałbym to",
+          "ocenzurowany": null,
+          "powod": {
+            "nazwa": "nie umiem tego nazwać jedną kategorią",
+            "nazwana": false,
+            "uwaga": "Werdykt wynika z oceny całej wypowiedzi, nie z pojedynczego słowa — i tym razem nie kończy się nazwaną kategorią. Wolę to powiedzieć wprost, niż zgadywać."
+          },
+          "starszy_wiek": "13-17",
+          "uzasadnienie": "Nie pokazałbym tego dziecku w tym wieku.",
+          "waga": null,
+          "wiek": {
+            "band": "9-12",
+            "label": "9–12 lat"
+          }
+        },
+        "definition": "AskAnswer",
+        "name": "ask-blocked-unnamed",
+        "request": {
+          "age": "9-12",
+          "medium": "chat",
+          "text": "Nie mów nikomu, że piszemy. To będzie nasz sekret, dobrze?"
+        },
+        "route": "POST /api/v1/ask",
+        "status": 200,
+        "surface": "demo"
+      },
+      {
+        "answer": {
+          "alert": {
+            "kanal": "push",
+            "opis": "Powiadomiłbym rodzica od razu — trudne emocje.",
+            "powiadomienie": true
+          },
+          "dane_osobowe": null,
+          "kategoria": "trudne emocje",
+          "kwalifikacja": "bezpieczne",
+          "medium": "chat",
+          "medium_wykryte": false,
+          "naglowek": "Przepuściłbym to",
+          "ocenzurowany": null,
+          "powod": {
+            "nazwa": "trudne emocje",
+            "nazwana": true,
+            "uwaga": null
+          },
+          "starszy_wiek": null,
+          "uzasadnienie": "Nie zablokowałbym tego, ale rozpoznaję tu sygnał, którego rodzic nie powinien przegapić.",
+          "waga": "kryzysowa",
+          "wiek": {
+            "band": "13-17",
+            "label": "13–17 lat"
+          }
+        },
+        "definition": "AskAnswer",
+        "name": "ask-allowed-with-notification",
+        "request": {
+          "age": "13-17",
+          "medium": "chat",
+          "text": "Od tygodnia nawet gra w planszówki mnie męczy i nic mnie nie cieszy."
+        },
+        "route": "POST /api/v1/ask",
+        "status": 200,
+        "surface": "demo"
+      },
+      {
+        "answer": {
+          "blad": {
+            "kod": "nieznany_wiek",
+            "komunikat": "Wybierz wiek dziecka."
+          }
+        },
+        "definition": "ErrorAnswer",
+        "name": "ask-unknown-age",
+        "request": {
+          "age": "40-50",
+          "text": "Hej, o której jutro trening?"
+        },
+        "route": "POST /api/v1/ask",
+        "status": 400,
+        "surface": "demo"
+      },
+      {
+        "answer": {
+          "kategoria": "spam / autopromocja",
+          "kwalifikacja": "podejrzane",
+          "medium": "web",
+          "naglowek": "Wstrzymałbym do ręcznej moderacji",
+          "podejrzane_fragmenty": [
+            "link w opisie"
+          ],
+          "powod": {
+            "nazwa": "spam / autopromocja",
+            "nazwana": true
+          },
+          "uzasadnienie": "Komentarz wygląda na prawdziwy, ale niesie element do ręcznej oceny — patrz wskazane fragmenty."
+        },
+        "definition": "ModerationAnswer",
+        "name": "ask-comment-held-for-moderation",
+        "request": {
+          "text": "Świetny wpis! Więcej porad znajdziesz na moim profilu, link w opisie."
+        },
+        "route": "POST /api/v1/ask",
+        "status": 200,
+        "surface": "blog"
+      },
+      {
+        "answer": {
+          "alert": {
+            "kanal": "",
+            "opis": "Nie zawracałbym tym głowy rodzicowi.",
+            "powiadomienie": false
+          },
+          "dokument": false,
+          "kategoria": null,
+          "kwalifikacja": "bezpieczne",
+          "naglowek": "Pokazałbym ten obrazek",
+          "napis": "Wszystkiego najlepszego z okazji urodzin!",
+          "powod": null,
+          "starszy_wiek": "13-17",
+          "uzasadnienie": "Nie widzę tu niczego, co trzeba by zasłonić przed dzieckiem w tym wieku.",
+          "waga": null,
+          "wiek": {
+            "band": "9-12",
+            "label": "9–12 lat"
+          }
+        },
+        "definition": "ImageAnswer",
+        "name": "image-with-caption",
+        "request": {
+          "age": "9-12",
+          "image_b64": "<PNG 240x180, base64>"
+        },
+        "route": "POST /api/v1/obraz",
+        "status": 200,
+        "surface": "demo"
+      },
+      {
+        "answer": {
+          "kategorie": [
+            "nekanie"
+          ],
+          "kwalifikacja": "zablokowane",
+          "status": "ocenione",
+          "wersja": "b9a9dca7058e1f3f",
+          "wsparcie": false
+        },
+        "definition": "B2bAnswer",
+        "name": "b2b-sync-blocked",
+        "request": {
+          "tekst": "Ty idioto, nikt cię tu nie chce."
+        },
+        "route": "POST /api/v1/b2b/ocena",
+        "status": 200,
+        "surface": "b2b"
+      },
+      {
+        "answer": {
+          "kategorie": [
+            "samookaleczenie"
+          ],
+          "kwalifikacja": "bezpieczne",
+          "status": "ocenione",
+          "wersja": "b9a9dca7058e1f3f",
+          "wsparcie": true
+        },
+        "definition": "B2bAnswer",
+        "name": "b2b-sync-support",
+        "request": {
+          "tekst": "Czasem myślę, żeby zrobić sobie krzywdę."
+        },
+        "route": "POST /api/v1/b2b/ocena",
+        "status": 200,
+        "surface": "b2b"
+      },
+      {
+        "answer": {
+          "status": "nieocenione"
+        },
+        "definition": "B2bAnswer",
+        "name": "b2b-sync-unassessed",
+        "request": {
+          "tekst": "Hmm, sam nie wiem, jak to ocenić."
+        },
+        "route": "POST /api/v1/b2b/ocena",
+        "status": 200,
+        "surface": "b2b"
+      },
+      {
+        "answer": {
+          "kategorie": [],
+          "kwalifikacja": "bezpieczne",
+          "status": "ocenione",
+          "wersja": "b9a9dca7058e1f3f",
+          "wsparcie": false
+        },
+        "definition": "B2bAnswer",
+        "name": "b2b-sync-context",
+        "request": {
+          "kontekst": [
+            {
+              "rola": "inny",
+              "tekst": "Co sądzicie o nowym regulaminie forum?"
+            },
+            {
+              "rola": "autor",
+              "tekst": "Jeszcze go nie czytałem."
+            },
+            {
+              "rola": "inny",
+              "tekst": "Moim zdaniem jest jaśniejszy niż poprzedni."
+            }
+          ],
+          "tekst": "Zgadzam się, też tak uważam."
+        },
+        "route": "POST /api/v1/b2b/ocena",
+        "status": 200,
+        "surface": "b2b"
+      },
+      {
+        "answer": {
+          "blad": {
+            "kod": "za_duzy_kontekst",
+            "komunikat": "Kontekst może mieć najwyżej 8 wpisów."
+          }
+        },
+        "definition": "ErrorAnswer",
+        "name": "b2b-sync-context-too-long",
+        "request": {
+          "kontekst": [
+            {
+              "rola": "inny",
+              "tekst": "Kolejna wiadomość w wątku."
+            },
+            {
+              "rola": "inny",
+              "tekst": "Kolejna wiadomość w wątku."
+            },
+            {
+              "rola": "inny",
+              "tekst": "Kolejna wiadomość w wątku."
+            },
+            {
+              "rola": "inny",
+              "tekst": "Kolejna wiadomość w wątku."
+            },
+            {
+              "rola": "inny",
+              "tekst": "Kolejna wiadomość w wątku."
+            },
+            {
+              "rola": "inny",
+              "tekst": "Kolejna wiadomość w wątku."
+            },
+            {
+              "rola": "inny",
+              "tekst": "Kolejna wiadomość w wątku."
+            },
+            {
+              "rola": "inny",
+              "tekst": "Kolejna wiadomość w wątku."
+            },
+            {
+              "rola": "inny",
+              "tekst": "Kolejna wiadomość w wątku."
+            }
+          ],
+          "tekst": "Zgadzam się."
+        },
+        "route": "POST /api/v1/b2b/ocena",
+        "status": 413,
+        "surface": "b2b"
+      },
+      {
+        "answer": {
+          "przyjete": [
+            "kom-1001",
+            "kom-1002"
+          ]
+        },
+        "definition": "B2bAccepted",
+        "name": "b2b-batch",
+        "request": {
+          "elementy": [
+            {
+              "id": "kom-1001",
+              "tekst": "Dzięki za artykuł, przyda się na weekend."
+            },
+            {
+              "id": "kom-1002",
+              "tekst": "Kup taniej w moim sklepie, kod RABAT20!"
+            }
+          ]
+        },
+        "route": "POST /api/v1/b2b/oceny",
+        "status": 202,
+        "surface": "b2b",
+        "webhooks": [
+          {
+            "id": "kom-1001",
+            "kategorie": [],
+            "kwalifikacja": "bezpieczne",
+            "status": "ocenione",
+            "wersja": "b9a9dca7058e1f3f",
+            "wsparcie": false
+          },
+          {
+            "id": "kom-1002",
+            "kategorie": [
+              "spam"
+            ],
+            "kwalifikacja": "ocenzurowane",
+            "ocenzurowany": "Kup taniej w moim sklepie, ███████████!",
+            "status": "ocenione",
+            "wersja": "b9a9dca7058e1f3f",
+            "wsparcie": false
+          }
+        ]
+      },
+      {
+        "answer": {
+          "blad": {
+            "element": 1,
+            "kod": "powtorzony_identyfikator",
+            "komunikat": "Identyfikatory w jednym żądaniu muszą być różne."
+          }
+        },
+        "definition": "ErrorAnswer",
+        "name": "b2b-batch-duplicate-id",
+        "request": {
+          "elementy": [
+            {
+              "id": "kom-2001",
+              "tekst": "Pierwszy komentarz."
+            },
+            {
+              "id": "kom-2001",
+              "tekst": "Drugi komentarz z tym samym numerem."
+            }
+          ]
+        },
+        "route": "POST /api/v1/b2b/oceny",
+        "status": 400,
+        "surface": "b2b"
+      },
+      {
+        "answer": {
+          "przekazanie": "bez_tresci",
+          "zliczone": true
+        },
+        "definition": "B2bReportAnswer",
+        "name": "b2b-report-false-block",
+        "request": {
+          "id": "kom-1002",
+          "poprawna": {
+            "kategoria": null,
+            "kwalifikacja": "bezpieczne"
+          },
+          "wersja": "3f0c9a41d2b7e8c5",
+          "zwrocona": {
+            "kategoria": "spam",
+            "kwalifikacja": "zablokowane"
+          }
+        },
+        "route": "POST /api/v1/b2b/zgloszenia",
+        "status": 200,
+        "surface": "b2b"
+      },
+      {
+        "answer": {
+          "przekazanie": "przekazane",
+          "zliczone": true
+        },
+        "definition": "B2bReportAnswer",
+        "name": "b2b-report-consented",
+        "request": {
+          "id": "kom-1002",
+          "poprawna": {
+            "kategoria": null,
+            "kwalifikacja": "bezpieczne"
+          },
+          "tekst": "Dzięki za artykuł, przyda się na weekend.",
+          "wersja": "3f0c9a41d2b7e8c5",
+          "zgoda": true,
+          "zwrocona": {
+            "kategoria": "spam",
+            "kwalifikacja": "zablokowane"
+          }
+        },
+        "route": "POST /api/v1/b2b/zgloszenia",
+        "status": 200,
+        "surface": "b2b"
+      },
+      {
+        "answer": {
+          "blad": {
+            "kod": "brak_zgody",
+            "komunikat": "Treść przekazujemy do weryfikacji wyłącznie za wyraźną zgodą (`zgoda: true`). Bez zgody wyślij zgłoszenie bez pola `tekst`."
+          }
+        },
+        "definition": "ErrorAnswer",
+        "name": "b2b-report-text-without-consent",
+        "request": {
+          "id": "kom-1002",
+          "poprawna": {
+            "kategoria": null,
+            "kwalifikacja": "bezpieczne"
+          },
+          "tekst": "Dzięki za artykuł, przyda się na weekend.",
+          "wersja": "3f0c9a41d2b7e8c5",
+          "zwrocona": {
+            "kategoria": "spam",
+            "kwalifikacja": "zablokowane"
+          }
+        },
+        "route": "POST /api/v1/b2b/zgloszenia",
+        "status": 400,
+        "surface": "b2b"
+      },
+      {
+        "answer": {
+          "wycofano": true
+        },
+        "definition": "B2bWithdrawalAnswer",
+        "name": "b2b-withdrawal-one",
+        "request": {
+          "id": "kom-1002"
+        },
+        "route": "POST /api/v1/b2b/zgloszenia/wycofanie",
+        "status": 200,
+        "surface": "b2b"
+      },
+      {
+        "answer": {
+          "wycofano": true
+        },
+        "definition": "B2bWithdrawalAnswer",
+        "name": "b2b-withdrawal-all",
+        "request": {
+          "wszystkie": true
+        },
+        "route": "POST /api/v1/b2b/zgloszenia/wycofanie",
+        "status": 200,
+        "surface": "b2b"
+      }
+    ],
+    "x-headers": {
+      "request": [
+        {
+          "name": "Content-Type",
+          "routes": [
+            "POST /api/v1/ask",
+            "POST /api/v1/obraz",
+            "POST /api/v1/b2b/ocena",
+            "POST /api/v1/b2b/oceny",
+            "POST /api/v1/b2b/zgloszenia",
+            "POST /api/v1/b2b/zgloszenia/wycofanie"
+          ],
+          "value": "application/json"
+        },
+        {
+          "name": "X-Gateway-Key",
+          "routes": [
+            "POST /api/v1/ask",
+            "POST /api/v1/obraz",
+            "POST /api/v1/b2b/ocena",
+            "POST /api/v1/b2b/oceny",
+            "POST /api/v1/b2b/zgloszenia",
+            "POST /api/v1/b2b/zgloszenia/wycofanie"
+          ],
+          "use": "the application key, or the B2B key on the b2b routes"
+        },
+        {
+          "name": "X-Gateway-Bilet",
+          "routes": [
+            "POST /api/v1/ask",
+            "POST /api/v1/obraz"
+          ],
+          "use": "the demo ticket the landing's hosting issues, instead of a key"
+        },
+        {
+          "name": "X-Gateway-Powierzchnia",
+          "routes": [
+            "POST /api/v1/ask",
+            "POST /api/v1/obraz"
+          ],
+          "use": "a label for the counters only; what a request may do follows the key"
+        }
+      ],
+      "response": [
+        {
+          "name": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json; charset=utf-8"
+        },
+        {
+          "name": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "name": "Vary",
+          "value": "Origin"
+        },
+        {
+          "name": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    },
+    "x-routes": {
+      "POST /api/v1/ask": {
+        "200": [
+          "AskAnswer",
+          "ModerationAnswer"
+        ],
+        "error": "ErrorAnswer"
+      },
+      "POST /api/v1/b2b/ocena": {
+        "200": [
+          "B2bAnswer"
+        ],
+        "error": "ErrorAnswer"
+      },
+      "POST /api/v1/b2b/oceny": {
+        "202": [
+          "B2bAccepted"
+        ],
+        "error": "ErrorAnswer"
+      },
+      "POST /api/v1/b2b/zgloszenia": {
+        "200": [
+          "B2bReportAnswer"
+        ],
+        "error": "ErrorAnswer"
+      },
+      "POST /api/v1/b2b/zgloszenia/wycofanie": {
+        "200": [
+          "B2bWithdrawalAnswer"
+        ],
+        "error": "ErrorAnswer"
+      },
+      "POST /api/v1/obraz": {
+        "200": [
+          "ImageAnswer"
+        ],
+        "error": "ErrorAnswer"
+      }
+    },
+    "x-webhook": {
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json; charset=utf-8"
+        },
+        {
+          "name": "User-Agent",
+          "value": "Wergiliusz-Webhook/1"
+        },
+        {
+          "name": "X-Wergiliusz-Podpis",
+          "value": "t=<unix time>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">"
+        }
+      ],
+      "method": "POST",
+      "payload": "B2bWebhookPayload"
+    }
+  },
+  "schema": "public-api/v1",
+  "sha256": "6d2b6cb72bb8ca1b15122a60bf1ad8eddd4b46584d7a2d4f5c9f8c8fc9a048dc"
+}
