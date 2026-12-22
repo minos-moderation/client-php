@@ -7,7 +7,7 @@ Data: 2026-12-22 (aktualizacja po decyzjach i punkcie D). Ta sesja niczego nie z
 
 | Pozycja | PR | Head | CI | Przegląd |
 |---|---|---|---|---|
-| D. minos#182 | https://github.com/minos-moderation/minos/pull/187 | d97ac8234eab53d6f04a153019b8a29fb2d8d802 | testy zielone (MySQL 8.4 po jednym ponowieniu) | AKCEPTACJA (Opus) |
+| D. minos#182 | https://github.com/minos-moderation/minos/pull/187 | d97ac8234eab53d6f04a153019b8a29fb2d8d802 | zielone, także „Review trail" (MySQL 8.4 po jednym ponowieniu) | AKCEPTACJA (Opus) |
 | minos#183 | https://github.com/minos-moderation/minos/pull/188 | 3d5d11679404f38bae576328435ce21962c6f921 | zielone, także „Review trail" | AKCEPTACJA (Opus) |
 | wydanie WordPress 0.1.1 | https://github.com/minos-moderation/plugin-wordpress/pull/19 | 527752714a46296a4d94a42d8a7a26eb4a5705fc | testy zielone | AKCEPTACJA |
 | wydanie MyBB 0.1.1 | https://github.com/minos-moderation/plugin-mybb/pull/20 | bbbe11a25af761ea9c8762d632b8e9e3e6bba6d6 | testy zielone | AKCEPTACJA |
