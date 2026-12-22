@@ -36,10 +36,28 @@ final class ReportRoutesTest extends MockTestCase
                 ? $intake->handleReport($cfg->key, null, $body)
                 : $intake->handleWithdrawal($cfg->key, null, $body);
             self::assertSame($example['status'], $answer['status'], $example['name']);
-            self::assertEquals($example['answer'], $answer['body'], $example['name']);
+            self::assertSame(self::keysSorted($example['answer']), self::keysSorted($answer['body']), $example['name']);
             $replayed++;
         }
         self::assertSame(5, $replayed, 'the export gives five examples for the two routes');
+    }
+
+    /**
+     * The value with the keys of every object sorted, so that a strict comparison asks for the
+     * same types and values and not for the same order of keys. A list keeps its order.
+     *
+     * @param mixed $value A decoded JSON value.
+     * @return mixed
+     */
+    private static function keysSorted($value)
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+        if ($value !== [] && array_keys($value) !== range(0, count($value) - 1)) {
+            ksort($value);
+        }
+        return array_map([self::class, 'keysSorted'], $value);
     }
 
     /** @return array<string,mixed> A report in the shape of the gateway's example (`b2b-report-false-block`). */
