@@ -188,12 +188,12 @@ from that route's error table in the contract: for example `kolejka_pelna` or
 `limit_minutowy_klucza` on the batch route, `silnik_przeciazony` or `tylko_klucze_platne`
 on the synchronous one. A code the route never sends (`kolejka_pelna` on the synchronous
 route, say) answers `400 atrapa_nieznany_kod`. Two values that are no code exist for the
-mock alone, on both routes, for what a proxy in front of a gateway may answer:
+mock alone, on every B2B route, for what a proxy in front of a gateway may answer:
 `503-bez-kodu` (a `503` whose `blad` has no `kod`) and `503-nie-json` (a `503` whose body
 is HTML, not JSON). Tell a `503` by its status, never by its body. The gateway's three
 key-store `503`s (`klucz_odtwarzany`, `magazyn_kluczy_nieuzgodniony`, `magazyn_niedostepny`)
-are codes of the contract, so the header asks for them like any other, on both routes; the
-mock answers them before its synchronous route's switch, as the gateway does before routing,
+are codes of the contract, so the header asks for them like any other, on every B2B route (the
+batch, the synchronous one, reports and withdrawals); the mock answers them before its synchronous route's switch, as the gateway does before routing,
 with `ponow_za_s` in the body and the same number in a `Retry-After` header (no other
 refusal has one). They are transient: test that the key stays configured and the comment
 stays pending. The header is read after the key, so a missing or

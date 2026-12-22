@@ -103,7 +103,7 @@ final class Intake
     private const NOT_B2B_PROFILE = 'Ten profil nie jest dostępny dla kluczy B2B (dozwolone: forum_adult, forum_teen, blog_comments, ig_comments, api_generic).';
 
     /**
-     * Mock-only answers {@see FORCE_HEADER} may ask for on either route, which no contract
+     * Mock-only answers {@see FORCE_HEADER} may ask for on every B2B route, which no contract
      * code describes: a `503` whose body has no `kod` (`503-bez-kodu`), and a `503` whose
      * body is not JSON at all (`503-nie-json`), as a proxy in front of a gateway may send.
      * A client tells a `503` by its status, never by its code or its body.
@@ -111,8 +111,8 @@ final class Intake
     public const MOCK_SCENARIOS = ['503-bez-kodu', '503-nie-json'];
 
     /**
-     * The three `503`s of the gateway's key store, answered before routing, so on both
-     * routes and before the synchronous route's switch. Each carries `ponow_za_s` in the
+     * The three `503`s of the gateway's key store, answered before routing, so on every
+     * B2B route (batch, synchronous, reports, withdrawals) and before the synchronous route's switch. Each carries `ponow_za_s` in the
      * body and the same number in a `Retry-After` header (the only refusals that have one).
      * They are transient: the key is not dead and stays configured.
      */

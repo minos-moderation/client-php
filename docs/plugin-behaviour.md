@@ -304,7 +304,7 @@ The pilot's false-block rate is measured from these reports.
 | `R4` | `200` is final; `wylaczone` is no error; `odrzucone` is told to the operator; `502`, `429`, `503` are sent again | 2026-12-20 |
 | `R5` | one report per moderator decision; a retry is not a second report | 2026-12-20 |
 | `R6` | a withdrawal is kept and sent again until a `200`, also with the plugin off | 2026-12-20 |
-| `R7` | everything is withdrawn before the key is revoked or the plugin uninstalled | 2026-12-20 |
+| `R7` | everything is withdrawn before the key is revoked or the plugin uninstalled; a gateway that keeps refusing does not block the uninstall | 2026-12-20 |
 | `P1` | the archive carries no lock file, tests or mock, and pins the client | 2026-09-30, reworded 2026-10-28 |
 | `D1` | this file is the one source; `CLAUDE.md` points at it, `docs/development.md` maps it; an accepted exemption, an optional rule not implemented | 2026-09-30, reworded 2026-10-28, extended 2026-11-05 |
 | `D2` | shared compliance scenarios in `scenarios/` | 2026-10-28 |
