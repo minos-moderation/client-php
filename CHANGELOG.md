@@ -8,9 +8,11 @@ the end of this file.
 The shared rules for reporting a verdict and withdrawing consent, made precise enough to
 test, and the mock gateway's scenarios to test them with. Documentation and mock only:
 `src/`, the contract's copy and `vectors/` are those of 0.3.0, so a plugin on `^0.3` takes
-it with a lock update and nothing else. It is a patch under the version policy: no public
-method changes, the contract's copy is unchanged, and the rules only narrow what a plugin
-may do.
+it with a lock update; the rules it then follows are the extended ones. It is a patch under
+the version policy: no public method changes and the contract's copy is unchanged. Most of
+the rules narrow what a plugin may do; one widens it: a withdrawal may now end unconfirmed
+(R6: after 30 days of `401 brak_klucza` or of a key that is gone, or at once when it covers
+nothing), where 0.3.0 kept it until the configuration was mended.
 
 ### The package
 
@@ -19,13 +21,15 @@ may do.
     directly before each report.
   - **R5**: a run takes a row by one conditional write, never writes a deleted one back,
     measures its age by the real clock, and stops when the key was replaced.
-  - **R6**: a text sent without an answer counts as relayed; `401 brak_klucza` on a
-    withdrawal is now stated apart from the other `4xx`: kept, sent again, and ended 30 days
-    after the first such refusal; a withdrawal that covers nothing ends with its key; a failed
-    withdrawal is logged and shown to a person, without the text and the key.
+  - **R6**: a text sent without an answer counts as relayed; a withdrawal is repeated after a
+    report that ended, however it ended, once it was sent; a replaced key is withdrawn under
+    itself, and a `200` under another key ends nothing; `401 brak_klucza` on a withdrawal is
+    stated apart from the other `4xx`, with an end after 30 days; so are a key that is gone
+    and a withdrawal that covers nothing; a failed withdrawal is logged and shown to a
+    person, without the text and the key.
   - **R7**: the order of leaving (the job, the leaving state, the withdrawal), on every site of
-    an installation of many; an uninstall with a key set always sends `wszystkie: true`, before
-    any single withdrawal.
+    an installation of many, and what ends the leaving state; an uninstall with a key set
+    always sends `wszystkie: true`, before any single withdrawal.
   - **F11**: it holds for reports and withdrawals too.
 - **D1** is extended: a test a compliance table names fails with its code taken out.
 
@@ -39,7 +43,10 @@ may do.
   once, answered late).
 - `MINOS_MOCK_REQUESTS=1` records every request in `requests.jsonl`: when it came, its route
   and body, whether its key was the mock's, and what it was answered.
-- Without the file, the values and the variable the mock answers as in 0.3.0.
+- A withdrawal reaches only the texts its key relayed, also after a restart with another
+  `MINOS_MOCK_KEY` on the same data directory; `relayed.json` keeps its shape.
+- Without the file, the values and the variable, and with one key, the mock answers as in
+  0.3.0.
 
 ### Known differences from the gateway
 

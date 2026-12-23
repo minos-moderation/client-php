@@ -229,45 +229,63 @@ The pilot's false-block rate is measured from these reports.
   for one reported post to be taken out of review. The consent is stored as off before the
   withdrawal is sent, and a run that is under way switches nothing back on.
   - *What counts as relayed.* A text counts as relayed from the moment before its request
-    leaves until the gateway itself says that the review does not have it (its own `4xx`, or a
-    `200` with `odrzucone`, `wylaczone` or `bez_tresci`). A text sent without an answer is
-    therefore relayed, and a withdrawal follows it; a later request's refusal says nothing
-    about an earlier one that got no answer.
+    leaves until the gateway itself says that the review does not have it: its own `4xx`, a
+    `200` with `odrzucone`, `wylaczone` or `bez_tresci`, or the `200` of a withdrawal sent
+    after that request ended. A text sent without an answer is therefore relayed, and a
+    withdrawal of the consent covers it; a later request's refusal says nothing about an
+    earlier one that got no answer. With the consent on, no answer is no reason to withdraw:
+    the report is sent again (R4).
+  - *The record.* That a key has relayed texts is recorded without a text, and the record
+    stays, past the 30 days of A8 too, until a withdrawal under that key is confirmed or ends.
   - *Sent again.* A `429`, `502`, `503` or any other `5xx`, a time-out and a failed connection
     leave the consent standing: the plugin keeps the withdrawal and sends it again, after
     `ponow_za_s` when the answer gives one, else after the pause of R4, until a `200`, which is
-    final whether or not anything was found. A key withdraws only what it relayed, so a
-    withdrawal goes only under the key it was made for.
+    final whether or not anything was found. Any `4xx` but `429` and `401 brak_klucza` cannot
+    be cured by sending again: the withdrawal stays queued until the configuration is mended.
+  - *A replaced key.* A key withdraws only what it relayed: a withdrawal belongs to the key
+    that relayed the texts, goes only under it, and a `200` under another key does not end it.
+    For the old key a replacement, or clearing it, is a leaving, with the consent on too: while
+    a text counts as relayed under it, `wszystkie: true` is sent under the **old** key and
+    followed to its end, whatever the new key does. A plugin may refuse the change until then,
+    or keep the old key for this alone. When the old key is no longer available (it was changed
+    outside the settings, in a restored database), the withdrawal is still queued and told, is
+    sent if that key comes back, and ends unconfirmed 30 days after the replacement, or after
+    the plugin first found the key gone, at the latest.
   - *`401 brak_klucza`.* The gateway does not know the key: revoked, or lost for a time. The
-    withdrawal is kept and sent again after the pause of R4 for 30 days, counted from the
-    **first** such refusal; no later answer but a `200` moves or ends that count. After the 30
-    days it ends unconfirmed, and the plugin says so: the texts relayed under that key stay
-    with the review until its retention ends, unless its operator deletes them by hand. A
-    `401` without the gateway's `brak_klucza` starts no count.
-  - *Any other `4xx`* cannot be cured by sending again: the withdrawal stays queued until the
-    configuration is mended.
+    withdrawal is kept and sent again after the pause of R4, and 30 days count from the
+    **first** such refusal; no other answer resets them. While the plugin has the key, the
+    withdrawal ends only on a `brak_klucza` received once they have passed: a last answer such
+    as a `502` or a key-store `503` means that a `200` may still come. A `401` without the
+    gateway's `brak_klucza` starts no count.
   - *A withdrawal that covers nothing* (no text counts as relayed under its key) ends as soon
     as that key is no longer the forum's, without the 30 days.
   - *Loud.* Every withdrawal that fails, waits for another key or ends unconfirmed is written
     to the log and shown in a message a person sees without looking for it, with the `kod` and
-    what is left to do; neither carries a text or the key. The administrator can still have the
-    consent taken back at the review by hand.
-  - *A report in flight.* A withdrawal waits for any report carrying text that is being sent to
-    finish, and is sent again after it if that report got an answer after the withdrawal, so a
-    text cannot reach the review after its consent was taken back. A text a pending report
-    still holds is deleted with the withdrawal.
+    what is left to do; neither carries a text or the key. After an unconfirmed end the texts
+    stay with the review until its retention ends, unless its operator deletes them by hand:
+    the message says so.
+  - *A report in flight.* A withdrawal waits for a report carrying text whose request is under
+    way, but not for a run that was killed: once the row was taken longer ago than a fixed
+    limit above the request's own time-out (R5's clock), it counts as sent without an answer.
+    The withdrawal is sent again after any such report whose request ended, by an answer, a
+    time-out or a failure, after the withdrawal was sent. A text a pending report still holds
+    is deleted with the withdrawal.
   - A withdrawal survives a restart, a switched-off plugin (F3 holds back submitting posts, not
     taking consent back) and a failing row (F6).
 - **R7** Before the forum's key is revoked or the plugin is uninstalled, it withdraws
-  everything (`wszystkie: true`) and waits for the `200`, for a bounded time its README names,
-  never blocking the uninstall on a gateway that keeps refusing (the plugin then says what is
-  left): a revoked key can withdraw nothing, and the texts it relayed then stay with the review
-  until its retention ends.
+  everything (`wszystkie: true`) and waits for the `200`, for a bounded time its README names
+  (for the whole uninstall, not for each site of an installation of many), never blocking the
+  uninstall on a gateway that keeps refusing (the plugin then says what is left): a revoked key
+  can withdraw nothing, and the texts it relayed then stay with the review until its retention
+  ends.
   - *The order of leaving* (an uninstall, or a deactivation that stops the plugin's own job):
     the job is stopped, the leaving state is stored, and only then the withdrawal is sent. A
     run that starts in between, or was under way, reads that state (R3), sends no report and
     switches nothing on. In an installation of many sites every site gets the leaving state
     before the first withdrawal is sent.
+  - *The end of the leaving state.* Activating the plugin again ends it. An active plugin that
+    still finds it once leaving must be over (a restored backup, a deactivation cut short)
+    tells the administrator or ends it by itself; it never stays silent for good.
   - *An uninstall always asks.* With a key set it sends `wszystkie: true` also when the consent
     is off, the plugin is switched off or no text is recorded as relayed, because a restored
     database may have lost the record; it sends it before any withdrawal by `id` that waits.
@@ -347,7 +365,7 @@ The pilot's false-block rate is measured from these reports.
 | `R3` | the text leaves only behind a consent setting that is off by default; row, consent, switch and key are read fresh before each report | 2026-12-20, extended 2026-12-23 |
 | `R4` | `200` is final; `wylaczone` is no error; `odrzucone` is told to the operator; `502`, `429`, `503` are sent again | 2026-12-20 |
 | `R5` | one report per moderator decision; a retry is not a second report; a row is taken by one conditional write, and a replaced key stops the run | 2026-12-20, extended 2026-12-23 |
-| `R6` | a withdrawal is kept and sent again until a `200`, also with the plugin off; no answer counts as relayed; `401 brak_klucza` ends it 30 days after the first one; a failure is loud | 2026-12-20, extended 2026-12-23 |
+| `R6` | a withdrawal is kept and sent again until a `200`, also with the plugin off; no answer counts as relayed; it goes only under the key that relayed the texts, a replaced one too; `brak_klucza`, or a key that is gone, ends it after 30 days; a failure is loud | 2026-12-20, extended 2026-12-23 |
 | `R7` | everything is withdrawn before the key is revoked or the plugin uninstalled, always when a key is set: job stopped, leaving state, then the withdrawal; a gateway that keeps refusing does not block the uninstall | 2026-12-20, extended 2026-12-23 |
 | `P1` | the archive carries no lock file, tests or mock, and pins the client | 2026-09-30, reworded 2026-10-28 |
 | `D1` | this file is the one source; `CLAUDE.md` points at it, `docs/development.md` maps it; an accepted exemption, an optional rule not implemented; a named test fails without its code | 2026-09-30, reworded 2026-10-28, extended 2026-11-05 and 2026-12-23 |
