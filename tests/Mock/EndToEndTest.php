@@ -348,6 +348,38 @@ final class EndToEndTest extends MockTestCase
     }
 
     /**
+     * The mock restarted with another key on the same directory, as after a forum's key was
+     * replaced: a withdrawal under the new key is a `200` that leaves the old key's text.
+     */
+    public function testAWithdrawalUnderAnotherKeyIsA200ThatReachesNothingOfTheFirst(): void
+    {
+        $post = function (string $key, string $route, array $body): array {
+            $port = $this->serve(__DIR__ . '/../../mock-gateway/public', null,
+                ['MINOS_MOCK_DATA_DIR' => $this->dir, 'MINOS_MOCK_KEY' => $key]);
+            return $this->post("http://127.0.0.1:{$port}/api/v1/b2b/{$route}", ['X-Gateway-Key: ' . $key], $body);
+        };
+        $report = ['id' => 'kom-1', 'wersja' => null, 'zwrocona' => ['kwalifikacja' => 'zablokowane'],
+            'poprawna' => ['kwalifikacja' => 'bezpieczne'], 'zgoda' => true, 'tekst' => 'Dzięki.'];
+        $held = function (): array {
+            return array_keys((array)json_decode((string)file_get_contents($this->dir . '/relayed.json'), true));
+        };
+        $confirmed = [200, ['wycofano' => true]];
+
+        self::assertSame(200, $post('stary', 'zgloszenia', $report)[0]);
+        self::assertSame($confirmed, $post('nowy', 'zgloszenia/wycofanie', ['wszystkie' => true]));
+        self::assertSame($confirmed, $post('nowy', 'zgloszenia/wycofanie', ['id' => 'kom-1']));
+        self::assertSame(['kom-1'], $held());
+
+        // The same post reported under both keys is held until both have withdrawn it.
+        self::assertSame(200, $post('nowy', 'zgloszenia', $report)[0]);
+        self::assertSame($confirmed, $post('nowy', 'zgloszenia/wycofanie', ['wszystkie' => true]));
+        self::assertSame(['kom-1'], $held());
+        self::assertSame($confirmed, $post('stary', 'zgloszenia/wycofanie', ['wszystkie' => true]));
+        self::assertSame([], $held());
+        self::assertStringNotContainsString('stary', (string)file_get_contents($this->dir . '/relayed-keys.json'));
+    }
+
+    /**
      * A request without the mock's key takes no step, a header wins over the file and takes
      * none either, and a broken file or an unknown step is a loud `400`, never a success.
      */
@@ -376,7 +408,7 @@ final class EndToEndTest extends MockTestCase
 
         foreach (['{"oceny": [', '{"wycofania": ["brak_klucza"]}', '{"oceny": ["wolno:61"]}',
             '{"oceny": ["przekazanie_nieudane"]}'] as $broken) {
-            file_put_contents($this->dir . '/scenario.json', $broken);
+            file_put_contents($this->dir . '/scenario.json', $broken, LOCK_EX);
             self::assertSame([400, 'atrapa_nieznany_kod'], $code($this->post($url, [$key], $batch)), $broken);
         }
         $this->post("http://127.0.0.1:{$port}/api/v2/inne", [], $batch);
@@ -414,7 +446,7 @@ final class EndToEndTest extends MockTestCase
      */
     private function plan(array $steps): void
     {
-        file_put_contents($this->dir . '/scenario.json', json_encode($steps));
+        file_put_contents($this->dir . '/scenario.json', json_encode($steps), LOCK_EX);
     }
 
     /**

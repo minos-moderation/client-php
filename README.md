@@ -217,8 +217,12 @@ segment of the path):
 - **A list** gives one step to each request of the route, in order, and then the route answers
   as usual. The mock removes each step it took, so the file says what is left. An empty string
   in the list is a request answered as usual.
-- **A string** gives the same step to every request until you change the file. No file, an
-  empty one or `{}` plans nothing.
+- **A string** gives the same step to every request until you change the file. No file or `{}`
+  plans nothing.
+
+Write the file whole: `file_put_contents($file, $json, LOCK_EX)` in PHP, or a temporary file
+and a `rename` in any language. A plain write empties the file first, and a request that comes
+at that moment is refused like any other broken file.
 
 A step is any value `X-Minos-Mock-Error` takes on that route, and the header takes these too:
 
@@ -239,8 +243,10 @@ The situations a plugin's consent rules (R3 to R7, F11) are tested on:
 | the key store fails three times, then works | `{"wycofanie": ["magazyn_niedostepny", "klucz_odtwarzany", "magazyn_kluczy_nieuzgodniony"]}` |
 
 A request without the mock's key gets its `401` and takes no step, and one with the header
-takes none either. A file that is not such an object, and a step the route does not know,
-answer `400 atrapa_nieznany_kod`: a typo never passes for a success. PHP's built-in server
+takes none either. A file that is not such an object (an empty one included), and a step the
+route does not know, answer `400 atrapa_nieznany_kod`: a typo never passes for a success. The
+one exception is `ocena`, whose own refusals come first: while the route is closed, or the key
+is free, its `404` or `403` is the answer and the step is used up. PHP's built-in server
 takes one request at a time, so a second request waits for a slow answer to end; to send one
 meanwhile, start the server with `PHP_CLI_SERVER_WORKERS=4` (on PHP 7.4 the workers may
 outlive the process you stop: stop its process group).
@@ -263,6 +269,10 @@ answers:
 included: a withdrawal does not touch it. Whether a client withdrew while a slow report was still
 unanswered (R6) shows only here, in `received_at` and `delay_s`: the slow report's text is
 relayed at once, so the withdrawal deletes it. Both files are yours to delete between tests.
+
+**Another key.** A key withdraws only what it relayed. Restart the mock with another
+`MINOS_MOCK_KEY` on the same data directory: `wszystkie: true` under the new key is a `200`,
+and the old key's texts stay in `relayed.json` until the old key withdraws them.
 
 ### The order of the checks
 
@@ -295,7 +305,7 @@ delivered as `nieocenione`.
 | `MINOS_MOCK_BACKOFF_S` | `5`: first retry pause, which doubles up to 120 s |
 | `MINOS_MOCK_WEBHOOK_TIMEOUT_S` | `10`, the gateway's |
 | `MINOS_MOCK_REQUESTS` | `0`. `1` records every request in `requests.jsonl` ([Scenarios](#scenarios)). |
-| `MINOS_MOCK_DATA_DIR` | `<temp>/minos-mock`: `queue.json`, `relayed.json`, `requests.jsonl`, and `scenario.json`, which you write |
+| `MINOS_MOCK_DATA_DIR` | `<temp>/minos-mock`: `queue.json`, `relayed.json` (with `relayed-keys.json`: digests of the keys that relayed each text), `requests.jsonl`, and `scenario.json`, which you write |
 
 **Where the mock differs from the gateway:**
 - It keeps its queue, conversation contexts included, as plain JSON on your disk, so

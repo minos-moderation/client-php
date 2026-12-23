@@ -48,13 +48,48 @@ final class ScenarioTest extends MockTestCase
         self::assertNull($scenario->take('wycofanie'));
     }
 
-    public function testNoFileAndAnEmptyFilePlanNothing(): void
+    public function testNoFilePlansNothingAndReadingCreatesNone(): void
     {
-        $scenario = new Scenario($this->file);
-        self::assertNull($scenario->take('oceny'));
-        self::assertFileDoesNotExist($this->file, 'reading creates nothing');
-        file_put_contents($this->file, "\n");
-        self::assertNull($scenario->take('oceny'));
+        self::assertNull((new Scenario($this->file))->take('oceny'));
+        self::assertFileDoesNotExist($this->file);
+    }
+
+    /**
+     * Four processes take from one list at once: every step is taken, and none twice.
+     */
+    public function testTwoRequestsAtOnceNeverShareAStep(): void
+    {
+        $steps = array_map('strval', range(1, 400));
+        file_put_contents($this->file, json_encode(['wycofanie' => $steps]));
+        // Each says it is ready and waits for the start, so none empties the list alone.
+        $code = 'require $argv[1]; $scenario = new Minos\Mock\Scenario($argv[2]);'
+            . ' touch($argv[3]); while (!file_exists($argv[4])) { usleep(100); clearstatcache(); }'
+            . ' while (($step = $scenario->take("wycofanie")) !== null) { echo $step, "\n"; }';
+        $running = [];
+        for ($i = 0; $i < 4; $i++) {
+            // To a file: a pipe nobody reads yet could fill and stop its process.
+            $out = $this->dir . "/taken-{$i}";
+            $process = proc_open([PHP_BINARY, '-r', $code, '--', __DIR__ . '/../../mock-gateway/autoload.php',
+                $this->file, $this->dir . "/ready-{$i}", $this->dir . '/start'],
+                [1 => ['file', $out, 'w'], 2 => ['file', $this->dir . "/errors-{$i}", 'w']], $pipes);
+            self::assertIsResource($process);
+            $running[$out] = $process;
+        }
+        for ($wait = 0; $wait < 1000 && count(glob($this->dir . '/ready-*') ?: []) < 4; $wait++) {
+            usleep(10000);
+        }
+        touch($this->dir . '/start');
+        $taken = [];
+        $takers = 0;
+        foreach ($running as $out => $process) {
+            self::assertSame(0, proc_close($process), (string)file_get_contents(str_replace('taken-', 'errors-', $out)));
+            $lines = file($out, FILE_IGNORE_NEW_LINES) ?: [];
+            $takers += $lines === [] ? 0 : 1;
+            $taken = array_merge($taken, $lines);
+        }
+        sort($taken, SORT_NUMERIC);
+        self::assertSame($steps, $taken);
+        self::assertGreaterThan(1, $takers, 'the processes never ran at once: the test proves nothing');
     }
 
     /**
@@ -77,6 +112,7 @@ final class ScenarioTest extends MockTestCase
     public function notScenarios(): array
     {
         return [
+            'nothing, as a plain write leaves it for a moment' => [''],
             'not JSON'              => ['{"wycofanie": ['],
             'a list'                => ['["brak_klucza"]'],
             'a route misspelt'      => ['{"wycofania": ["brak_klucza"]}'],

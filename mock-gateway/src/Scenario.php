@@ -46,9 +46,10 @@ final class Scenario
      * share one.
      *
      * @param string $route One of {@see ROUTES}.
-     * @return string|null The step, or null: no file, an empty one, or nothing left for the route.
+     * @return string|null The step, or null: no file, or nothing left for the route.
      * @throws \UnexpectedValueException When the file is not a scenario: a typo must never
-     *     read as "nothing planned", or a test would pass without its scenario.
+     *     read as "nothing planned", or a test would pass without its scenario. An empty file
+     *     is one too: a plain write empties the file before it fills it.
      * @throws \RuntimeException When the file cannot be opened or locked.
      */
     public function take(string $route): ?string
@@ -62,11 +63,7 @@ final class Scenario
             throw new \RuntimeException('The mock cannot lock its scenario file.');
         }
         try {
-            $raw = trim((string)stream_get_contents($handle));
-            if ($raw === '') {
-                return null;
-            }
-            $plan = self::checked(json_decode($raw));
+            $plan = self::checked(json_decode((string)stream_get_contents($handle)));
             $steps = $plan->$route ?? null;
             if ($steps === null || is_string($steps) || $steps === []) {
                 return $steps === [] ? null : $steps;

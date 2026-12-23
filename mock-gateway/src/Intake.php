@@ -406,7 +406,7 @@ final class Intake
         if ($text !== null) {
             $relay = $this->cfg->relay;
             if ($relay === Config::RELAY_TAKEN) {
-                (new Relayed($this->cfg->relayedPath()))->put($id, $text);
+                (new Relayed($this->cfg->relayedPath(), $this->cfg->key))->put($id, $text);
             }
         }
         return ['status' => 200, 'body' => ['zliczone' => true, 'przekazanie' => $relay]];
@@ -445,7 +445,7 @@ final class Intake
         if ($names !== ['id'] && $names !== ['wszystkie']) {
             return self::answer(400, 'bledne_wejscie', 'Podaj dokładnie jedno z pól: `id` albo `wszystkie`.');
         }
-        $relayed = new Relayed($this->cfg->relayedPath());
+        $relayed = new Relayed($this->cfg->relayedPath(), $this->cfg->key);
         if ($names === ['wszystkie']) {
             if ($fields['wszystkie'] !== true) {
                 return self::answer(400, 'bledne_wejscie', 'Pole `wszystkie` może mieć tylko wartość true.');
