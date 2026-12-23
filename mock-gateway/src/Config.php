@@ -71,6 +71,9 @@ final class Config
      */
     public $relay;
 
+    /** @var bool Whether every request is appended to {@see requestsPath}. */
+    public $logRequests;
+
     /** The relay takes the text: `przekazanie: przekazane`. */
     public const RELAY_TAKEN = 'przekazane';
 
@@ -143,6 +146,7 @@ final class Config
         $relay = $get('MINOS_MOCK_RELAY', self::RELAY_TAKEN);
         $cfg->relay = in_array($relay, [self::RELAY_TAKEN, self::RELAY_OFF, self::RELAY_REFUSED], true)
             ? $relay : self::RELAY_TAKEN;
+        $cfg->logRequests = $get('MINOS_MOCK_REQUESTS', '0') === '1';
         return $cfg;
     }
 
@@ -155,6 +159,20 @@ final class Config
     public function isPaidKey(): bool
     {
         return $this->keyClass === self::KEY_CLASS_PAID;
+    }
+
+    /**
+     * What a request's key is to the mock, without the key itself.
+     *
+     * @param string|null $key The `X-Gateway-Key` header, or null.
+     * @return string `known` for the configured key alone, `unknown`, or `none`.
+     */
+    public function keyState(?string $key): string
+    {
+        if ($key === null || $key === '') {
+            return 'none';
+        }
+        return hash_equals($this->key, $key) ? 'known' : 'unknown';
     }
 
     /**
@@ -178,6 +196,26 @@ final class Config
     public function relayedPath(): string
     {
         return $this->dataDir . DIRECTORY_SEPARATOR . 'relayed.json';
+    }
+
+    /**
+     * The scenario file ({@see Scenario}), which a test writes and the mock consumes.
+     *
+     * @return string Its path.
+     */
+    public function scenarioPath(): string
+    {
+        return $this->dataDir . DIRECTORY_SEPARATOR . 'scenario.json';
+    }
+
+    /**
+     * The file of the requests received ({@see RequestLog}).
+     *
+     * @return string Its path.
+     */
+    public function requestsPath(): string
+    {
+        return $this->dataDir . DIRECTORY_SEPARATOR . 'requests.jsonl';
     }
 
     /**
