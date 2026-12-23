@@ -3,6 +3,48 @@
 What changes in `minos-moderation/client-php`, release by release. The version policy is at
 the end of this file.
 
+## 0.3.1
+
+The shared rules for reporting a verdict and withdrawing consent, made precise enough to
+test, and the mock gateway's scenarios to test them with. Documentation and mock only:
+`src/`, the contract's copy and `vectors/` are those of 0.3.0, so a plugin on `^0.3` takes
+it with a lock update and nothing else. It is a patch under the version policy: no public
+method changes, the contract's copy is unchanged, and the rules only narrow what a plugin
+may do.
+
+### The package
+
+- `docs/plugin-behaviour.md` extends these rules (2026-12-23); no identifier is new:
+  - **R3**: the report's row, the consent, the switch and the key are read from the database
+    directly before each report.
+  - **R5**: a run takes a row by one conditional write, never writes a deleted one back,
+    measures its age by the real clock, and stops when the key was replaced.
+  - **R6**: a text sent without an answer counts as relayed; `401 brak_klucza` on a
+    withdrawal is now stated apart from the other `4xx`: kept, sent again, and ended 30 days
+    after the first such refusal; a withdrawal that covers nothing ends with its key; a failed
+    withdrawal is logged and shown to a person, without the text and the key.
+  - **R7**: the order of leaving (the job, the leaving state, the withdrawal), on every site of
+    an installation of many; an uninstall with a key set always sends `wszystkie: true`, before
+    any single withdrawal.
+  - **F11**: it holds for reports and withdrawals too.
+- **D1** is extended: a test a compliance table names fails with its code taken out.
+
+### The mock gateway
+
+- `scenario.json` in the data directory gives the next requests of a route their answers, for
+  a plugin that cannot send `X-Minos-Mock-Error`: one step a request from a list, or the same
+  one for every request. The README's "Scenarios" is the manual.
+- Two new values, in the file and in the header: `bez-odpowiedzi` (the request is handled,
+  then the connection is closed without an answer) and `wolno:<seconds>` (1 to 60: handled at
+  once, answered late).
+- `MINOS_MOCK_REQUESTS=1` records every request in `requests.jsonl`: when it came, its route
+  and body, whether its key was the mock's, and what it was answered.
+- Without the file, the values and the variable the mock answers as in 0.3.0.
+
+### Known differences from the gateway
+
+Those of 0.3.0. The scenarios and the record of requests are the mock's alone.
+
 ## 0.3.0
 
 The contract's copy brought up to the gateway's documentation of its report routes (opened
