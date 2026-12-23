@@ -281,11 +281,175 @@ final class EndToEndTest extends MockTestCase
         self::assertNull(WebhookPayload::parse($delivery['body']), 'signed, but no payload');
     }
 
+    /**
+     * The four situations of a withdrawal a plugin must survive, switched on by the scenario
+     * file alone: the client sends nothing but its key and its body, as a plugin does. What
+     * the client sent is read back from `requests.jsonl`.
+     */
+    public function testAScenarioFileDrivesAClientThatSendsNoMockHeader(): void
+    {
+        mkdir($this->dir, 0700, true);
+        $port = $this->serve(__DIR__ . '/../../mock-gateway/public', null,
+            ['MINOS_MOCK_DATA_DIR' => $this->dir, 'MINOS_MOCK_REQUESTS' => '1']);
+        $key = 'X-Gateway-Key: ' . Config::DEFAULT_KEY;
+        $reports = "http://127.0.0.1:{$port}/api/v1/b2b/zgloszenia";
+        $report = (string)json_encode(['id' => 'kom-1', 'wersja' => null,
+            'zwrocona' => ['kwalifikacja' => 'zablokowane'], 'poprawna' => ['kwalifikacja' => 'bezpieczne'],
+            'zgoda' => true, 'tekst' => 'Dzięki za artykuł.']);
+        $held = function (): array {
+            return array_keys((array)json_decode((string)@file_get_contents($this->dir . '/relayed.json'), true));
+        };
+
+        // The text is taken, and the client is told nothing: no status, no byte.
+        $this->plan(['zgloszenia' => ['bez-odpowiedzi']]);
+        self::assertSame([0, '', CURLE_GOT_NOTHING], $this->attempt($reports, [$key], $report));
+        self::assertSame(['kom-1'], $held(), 'the text was relayed all the same');
+
+        // 401 on the withdrawal, for as long as the file says so; the consent stands.
+        $this->plan(['wycofanie' => 'brak_klucza']);
+        foreach ([1, 2] as $try) {
+            [$status, $answer] = $this->attempt($reports . '/wycofanie', [$key], '{"wszystkie":true}');
+            self::assertSame([401, 'brak_klucza'], [$status, json_decode($answer, true)['blad']['kod']], "try {$try}");
+        }
+        self::assertSame(['kom-1'], $held());
+
+        // Key-store 503s, one a request, each with its Retry-After, and then a success.
+        $this->plan(['wycofanie' => ['magazyn_niedostepny', 'klucz_odtwarzany', 'magazyn_niedostepny']]);
+        foreach ([['magazyn_niedostepny', '30'], ['klucz_odtwarzany', '300'], ['magazyn_niedostepny', '30']] as [$code, $wait]) {
+            [$status, $answer, $headers] = $this->postWithHeaders($reports . '/wycofanie', [$key], '{"wszystkie":true}');
+            self::assertSame([503, $code, $wait], [$status, $answer['blad']['kod'], $headers['retry-after'] ?? null]);
+            self::assertSame(['kom-1'], $held());
+        }
+
+        // A slow answer is handled at once and answered late.
+        $this->plan(['wycofanie' => ['wolno:1']]);
+        $start = microtime(true);
+        [$status, $answer] = $this->attempt($reports . '/wycofanie', [$key], '{"wszystkie":true}');
+        self::assertGreaterThanOrEqual(1.0, microtime(true) - $start);
+        self::assertSame([200, '{"wycofano":true}'], [$status, $answer]);
+        self::assertSame([], $held());
+
+        $log = $this->requests();
+        self::assertSame([
+            ['zgloszenia', 'known', 'bez-odpowiedzi', null, null, 0],
+            ['wycofanie', 'known', 'brak_klucza', 401, 'brak_klucza', 0],
+            ['wycofanie', 'known', 'brak_klucza', 401, 'brak_klucza', 0],
+            ['wycofanie', 'known', 'magazyn_niedostepny', 503, 'magazyn_niedostepny', 0],
+            ['wycofanie', 'known', 'klucz_odtwarzany', 503, 'klucz_odtwarzany', 0],
+            ['wycofanie', 'known', 'magazyn_niedostepny', 503, 'magazyn_niedostepny', 0],
+            ['wycofanie', 'known', 'wolno:1', 200, null, 1],
+        ], array_map(static function (array $line): array {
+            return [$line['route'], $line['key'], $line['scenario'], $line['status'], $line['kod'], $line['delay_s']];
+        }, $log));
+        self::assertSame(json_decode($report, true), $log[0]['body']);
+        self::assertSame(['wszystkie' => true], $log[1]['body']);
+        self::assertEqualsWithDelta(time(), $log[0]['received_at'], 30);
+        self::assertStringNotContainsString(Config::DEFAULT_KEY, (string)file_get_contents($this->dir . '/requests.jsonl'));
+    }
+
+    /**
+     * A request without the mock's key takes no step, a header wins over the file and takes
+     * none either, and a broken file or an unknown step is a loud `400`, never a success.
+     */
+    public function testTheScenarioFileComesAfterTheKeyAndTheHeaderAndNeverFailsSilently(): void
+    {
+        mkdir($this->dir, 0700, true);
+        $port = $this->serve(__DIR__ . '/../../mock-gateway/public', null, [
+            'MINOS_MOCK_DATA_DIR'    => $this->dir,
+            'MINOS_MOCK_REQUESTS'    => '1',
+            'MINOS_MOCK_WEBHOOK_URL' => 'http://127.0.0.1:9/webhook',
+        ]);
+        $key = 'X-Gateway-Key: ' . Config::DEFAULT_KEY;
+        $url = "http://127.0.0.1:{$port}/api/v1/b2b/oceny";
+        $batch = ['elementy' => [['id' => 'k-1', 'tekst' => 'x']]];
+        $code = static function (array $answer): array {
+            return [$answer[0], $answer[1]['blad']['kod'] ?? null];
+        };
+
+        $this->plan(['oceny' => ['bez-odpowiedzi']]);
+        self::assertSame([401, 'brak_klucza'], $code($this->post($url, ['X-Gateway-Key: inny'], $batch)));
+        self::assertSame([401, 'brak_klucza'], $code($this->post($url, [], $batch)));
+        self::assertSame([429, 'kolejka_pelna'], $code($this->post($url, [$key, 'X-Minos-Mock-Error: kolejka_pelna'], $batch)));
+        self::assertSame(CURLE_GOT_NOTHING, $this->attempt($url, [$key], (string)json_encode($batch))[2]);
+        self::assertSame(['k-1'], array_column($this->queue($this->config())->all(), 'item_id'), 'queued, unanswered');
+        self::assertSame([202, null], $code($this->post($url, [$key], $batch)), 'the plan is used up');
+
+        foreach (['{"oceny": [', '{"wycofania": ["brak_klucza"]}', '{"oceny": ["wolno:61"]}',
+            '{"oceny": ["przekazanie_nieudane"]}'] as $broken) {
+            file_put_contents($this->dir . '/scenario.json', $broken);
+            self::assertSame([400, 'atrapa_nieznany_kod'], $code($this->post($url, [$key], $batch)), $broken);
+        }
+        $this->post("http://127.0.0.1:{$port}/api/v2/inne", [], $batch);
+
+        $log = $this->requests();
+        self::assertSame(['unknown', 'none', 'known'], array_column(array_slice($log, 0, 3), 'key'));
+        self::assertSame(['/api/v2/inne', null, 404], [end($log)['path'], end($log)['route'], end($log)['status']]);
+    }
+
+    public function testTheHeaderTakesTheScenariosWaysOfAnsweringToo(): void
+    {
+        $port = $this->serve(__DIR__ . '/../../mock-gateway/public', null,
+            ['MINOS_MOCK_DATA_DIR' => $this->dir, 'MINOS_MOCK_SYNC' => '1']);
+        $url = "http://127.0.0.1:{$port}/api/v1/b2b/ocena";
+        $key = 'X-Gateway-Key: ' . Config::DEFAULT_KEY;
+        self::assertSame([0, '', CURLE_GOT_NOTHING],
+            $this->attempt($url, [$key, 'X-Minos-Mock-Error: bez-odpowiedzi'], '{"tekst":"x"}'));
+        $start = microtime(true);
+        self::assertSame(200, $this->attempt($url, [$key, 'X-Minos-Mock-Error: wolno:1'], '{"tekst":"x"}')[0]);
+        self::assertGreaterThanOrEqual(1.0, microtime(true) - $start);
+        self::assertSame([], glob($this->dir . '/*') ?: [], 'nothing is recorded unless MINOS_MOCK_REQUESTS=1');
+    }
+
     public function testAnotherPathIs404(): void
     {
         $port = $this->serve(__DIR__ . '/../../mock-gateway/public', null, ['MINOS_MOCK_DATA_DIR' => $this->dir]);
         [$status, $answer] = $this->post("http://127.0.0.1:{$port}/api/v1/ask", [], []);
         self::assertSame([404, 'nie_znaleziono'], [$status, $answer['blad']['kod']]);
+    }
+
+    /**
+     * Writes the mock's scenario file.
+     *
+     * @param array<string,string|array<int,string>> $steps Steps by route.
+     */
+    private function plan(array $steps): void
+    {
+        file_put_contents($this->dir . '/scenario.json', json_encode($steps));
+    }
+
+    /**
+     * The requests the mock recorded.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    private function requests(): array
+    {
+        return array_map(static function (string $line): array {
+            return json_decode($line, true);
+        }, file($this->dir . '/requests.jsonl', FILE_IGNORE_NEW_LINES) ?: []);
+    }
+
+    /**
+     * A POST that may get no answer at all.
+     *
+     * @param array<int,string> $headers
+     * @return array{0:int,1:string,2:int} The status (0 without an answer), the body and curl's error.
+     */
+    private function attempt(string $url, array $headers, string $body): array
+    {
+        $handle = curl_init($url);
+        curl_setopt_array($handle, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => $body,
+            CURLOPT_HTTPHEADER     => $headers,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_PROXY          => '',
+            CURLOPT_TIMEOUT        => 10,
+        ]);
+        $answer = (string)curl_exec($handle);
+        $result = [(int)curl_getinfo($handle, CURLINFO_RESPONSE_CODE), $answer, curl_errno($handle)];
+        curl_close($handle);
+        return $result;
     }
 
     /**

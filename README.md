@@ -202,6 +202,70 @@ route's switch and the key's class, as the gateway checks them first: a closed r
 answers `404 nie_znaleziono` and a free key `403 tylko_klucze_platne`, whatever the header
 asks for, except for the key store's three `503`s, which come before both.
 
+### Scenarios
+
+A plugin under test cannot send `X-Minos-Mock-Error`. For it, the mock reads
+`scenario.json` in its data directory (`MINOS_MOCK_DATA_DIR`) at every request, so a test
+writes the file while the mock runs, and no restart is needed. The file is a JSON object from
+a route to its steps; the routes are `oceny`, `ocena`, `zgloszenia` and `wycofanie` (the last
+segment of the path):
+
+```json
+{ "zgloszenia": ["bez-odpowiedzi"], "wycofanie": "brak_klucza" }
+```
+
+- **A list** gives one step to each request of the route, in order, and then the route answers
+  as usual. The mock removes each step it took, so the file says what is left. An empty string
+  in the list is a request answered as usual.
+- **A string** gives the same step to every request until you change the file. No file, an
+  empty one or `{}` plans nothing.
+
+A step is any value `X-Minos-Mock-Error` takes on that route, and the header takes these too:
+
+| Step | What the request gets |
+|---|---|
+| a code of the route's error table | that refusal, as with the header |
+| `503-bez-kodu`, `503-nie-json` | the two mock-only `503`s above |
+| `bez-odpowiedzi` | the request is handled in full (a text relayed, a comment queued, a consent withdrawn), then the connection is closed without a byte: no status, no body |
+| `wolno:<seconds>` | handled at once and answered as usual, that many seconds later: 1 to 60, a longer one is refused |
+
+The situations a plugin's consent rules (R3 to R7, F11) are tested on:
+
+| Situation | `scenario.json` |
+|---|---|
+| the text was taken, the answer never came | `{"zgloszenia": ["bez-odpowiedzi"]}`; `relayed.json` then holds the text |
+| the key is unknown when the withdrawal goes | `{"wycofanie": "brak_klucza"}` for as long as the file stands |
+| a slow answer | `{"zgloszenia": ["wolno:5"]}`; above the plugin's own time-out it is a time-out |
+| the key store fails three times, then works | `{"wycofanie": ["magazyn_niedostepny", "klucz_odtwarzany", "magazyn_kluczy_nieuzgodniony"]}` |
+
+A request without the mock's key gets its `401` and takes no step, and one with the header
+takes none either. A file that is not such an object, and a step the route does not know,
+answer `400 atrapa_nieznany_kod`: a typo never passes for a success. PHP's built-in server
+takes one request at a time, so a second request waits for a slow answer to end; to send one
+meanwhile, start the server with `PHP_CLI_SERVER_WORKERS=4` (on PHP 7.4 the workers may
+outlive the process you stop: stop its process group).
+
+**What the mock received.** With `MINOS_MOCK_REQUESTS=1` the mock appends every request to
+`requests.jsonl` in its data directory, one JSON object a line, as it handles it and before it
+answers:
+
+| Field | Meaning |
+|---|---|
+| `received_at` | unix seconds, with milliseconds |
+| `path`, `route` | the path, and the route's name as above (`null` for any other path) |
+| `key` | `known`, `unknown` or `none`: never the key |
+| `scenario` | the step or the header's value it got, or `null` |
+| `body` | the JSON object sent, or the raw text when it was none |
+| `status`, `kod` | the answer's; both `null` for `bez-odpowiedzi`, `kod` `null` on a success |
+| `delay_s` | the seconds the answer was held back after this line was written |
+
+`relayed.json` says what the review holds now, `requests.jsonl` what was sent, texts
+included: a withdrawal does not touch it. Whether a client withdrew while a slow report was still
+unanswered (R6) shows only here, in `received_at` and `delay_s`: the slow report's text is
+relayed at once, so the withdrawal deletes it. Both files are yours to delete between tests.
+
+### The order of the checks
+
 On the batch route, a refusal before the webhook's check comes from the key
 (`401 brak_klucza`), the body's size (`413 za_duze_zadanie`) or a body that is not a JSON
 object (`400 bledne_wejscie`); then `403 brak_webhooka` when no webhook is set; then the
@@ -214,7 +278,7 @@ the key lists it, also as the key's first profile. A queued comment whose profil
 longer allows when the worker reaches it (you changed `MINOS_MOCK_PROFILES` meanwhile) is
 delivered as `nieocenione`.
 
-Settings (environment):
+### Settings (environment)
 
 | Variable | Default |
 |---|---|
@@ -230,7 +294,8 @@ Settings (environment):
 | `MINOS_MOCK_DELAY_S` | `2`: seconds before the first delivery attempt |
 | `MINOS_MOCK_BACKOFF_S` | `5`: first retry pause, which doubles up to 120 s |
 | `MINOS_MOCK_WEBHOOK_TIMEOUT_S` | `10`, the gateway's |
-| `MINOS_MOCK_DATA_DIR` | `<temp>/minos-mock`: the queue file |
+| `MINOS_MOCK_REQUESTS` | `0`. `1` records every request in `requests.jsonl` ([Scenarios](#scenarios)). |
+| `MINOS_MOCK_DATA_DIR` | `<temp>/minos-mock`: `queue.json`, `relayed.json`, `requests.jsonl`, and `scenario.json`, which you write |
 
 **Where the mock differs from the gateway:**
 - It keeps its queue, conversation contexts included, as plain JSON on your disk, so
@@ -252,6 +317,10 @@ Settings (environment):
   (`relayed.json`), so that a test can see a withdrawal work; the gateway keeps none of it.
   It has no report or withdrawal pools: `limit_zgloszen_klucza` and `limit_wycofan_klucza`
   come only through `X-Minos-Mock-Error`.
+- It closes a connection without an answer, answers late or repeats a refusal only when
+  `scenario.json` or the header says so, and records requests only with
+  `MINOS_MOCK_REQUESTS=1`; the gateway has none of this. `bez-odpowiedzi` is tested on
+  Linux; a system that cannot close a connection that way answers a `400` instead.
 - It never assesses content: no personal data is replaced, and the `dane_osobowe` section
   comes only from its marker.
 - Where the contract places no check (the body's size and the JSON against the webhook,

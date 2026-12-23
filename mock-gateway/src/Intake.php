@@ -106,7 +106,9 @@ final class Intake
      * Mock-only answers {@see FORCE_HEADER} may ask for on every B2B route, which no contract
      * code describes: a `503` whose body has no `kod` (`503-bez-kodu`), and a `503` whose
      * body is not JSON at all (`503-nie-json`), as a proxy in front of a gateway may send.
-     * A client tells a `503` by its status, never by its code or its body.
+     * A client tells a `503` by its status, never by its code or its body. Two more values,
+     * {@see Scenario::NO_ANSWER} and `wolno:<seconds>`, are no answers but ways of giving one:
+     * `public/index.php` takes them before a request reaches this class.
      */
     public const MOCK_SCENARIOS = ['503-bez-kodu', '503-nie-json'];
 
@@ -491,7 +493,7 @@ final class Intake
      */
     private function knowsKey(?string $key): bool
     {
-        return $key !== null && hash_equals($this->cfg->key, $key);
+        return $this->cfg->keyState($key) === 'known';
     }
 
     /**
@@ -684,6 +686,18 @@ final class Intake
             ]]];
         }
         return self::refuse($code, $this->limitFor($code), $inBatch ? self::ERRORS[$code][3] : null);
+    }
+
+    /**
+     * The answer to a request that met an unusable scenario file: the mock-only refusal of an
+     * unknown value, never an answer that looks as if nothing had been planned.
+     *
+     * @param string $why What is wrong with the file.
+     * @return array{status:int,body:array}
+     */
+    public static function badScenario(string $why): array
+    {
+        return self::answer(400, 'atrapa_nieznany_kod', 'Plik scenario.json atrapy: ' . $why . '.');
     }
 
     /**
